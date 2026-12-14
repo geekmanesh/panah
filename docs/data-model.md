@@ -12,17 +12,19 @@ erDiagram
   User ||--o{ Message : sends
 
   User {
-    uuid id PK
+    int id PK
     string username UK
     string password_hash
+    bool is_active
     bool is_staff
-    datetime created_at
+    datetime date_joined
   }
 
   Room {
     uuid id PK
     enum kind "direct|group"
     string title "nullable for DM"
+    string direct_key UK "nullable; sorted user id pair"
     datetime created_at
     bigint message_sequence "last assigned"
   }
@@ -30,7 +32,7 @@ erDiagram
   RoomMember {
     uuid id PK
     uuid room_id FK
-    uuid user_id FK
+    int user_id FK
     enum role "member|admin"
     datetime joined_at
   }
@@ -38,7 +40,7 @@ erDiagram
   Message {
     uuid id PK
     uuid room_id FK
-    uuid sender_id FK
+    int sender_id FK
     bigint sequence
     string client_id "idempotency per sender"
     text body
@@ -50,14 +52,14 @@ erDiagram
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `id` | UUID or BigAuto | Prefer UUID for public ids in API |
-| `username` | varchar, unique | Only public identifier; validate allowed charset |
+| `id` | integer | Existing `AbstractUser` primary key. Not used in public URLs |
+| `username` | varchar, unique | `^[a-z0-9_]{3,32}$`, stored lowercase. This is the public identifier |
 | `password` | hashed | Django Argon2 |
 | `is_active` | bool | Soft-disable account |
 | `is_staff` | bool | Django admin only |
 | `date_joined` | datetime | Account creation |
 
-**Explicitly absent**: `email`, `phone`, legal name (optional display name may be added later as non-PII pseudonym).
+**Not collected by the API**: `email`, `phone`, display name. The scaffold `name` column may exist; registration leaves it blank. Do not require it.
 
 ## `Room`
 
@@ -65,14 +67,15 @@ erDiagram
 | --- | --- | --- |
 | `id` | UUID | Exposed in URLs |
 | `kind` | `direct` \| `group` | DM exactly two members |
-| `title` | varchar, nullable | Required for `group`; for DM derive from counterpart in API |
+| `title` | varchar, nullable | Required for `group`; for DM derive from the other username in the API |
+| `direct_key` | varchar, unique, nullable | Sorted `"<low_user_id>:<high_user_id>"` for `direct`; null for `group` |
 | `created_at` | datetime | |
 | `message_sequence` | bigint | Increment atomically when persisting a message |
 
 **Rules**:
 
-- **Direct**: at most one room per unordered pair of users (enforce in service layer with canonical pair key or query).
-- **Group**: created by a user who becomes `admin`.
+- **Direct**: exactly two members, and at most one room per pair via unique `direct_key` ([ADR 0006](adr/0006-identity-and-retention.md)).
+- **Group**: created by a user who becomes `admin`. `direct_key` is null.
 
 ## `RoomMember`
 
@@ -93,7 +96,7 @@ Unique constraint: `(room_id, user_id)`.
 | `sender_id` | FK | Must be member at send time |
 | `sequence` | bigint | Strictly increasing per room |
 | `client_id` | varchar | Unique with `sender_id` for idempotency |
-| `body` | text | Max length enforced in API (e.g. 8–16 KB) |
+| `body` | text | Max **8192** characters |
 | `created_at` | datetime | Server timestamp |
 
 **Indexes**:
@@ -105,15 +108,16 @@ Unique constraint: `(room_id, user_id)`.
 
 History API returns messages in **descending** `sequence` with cursor `?before_sequence=` or `?after_sequence=` for sync.
 
-## Deletion and retention (policy placeholders)
+## Deletion and retention (MVP)
 
-| Action | MVP | Later |
-| --- | --- | --- |
-| User deletes own message | Soft-delete flag optional | Hard delete + tombstone event |
-| User deletes account | Disable login; rooms remain | Anonymize sender in messages |
-| Room delete | Admin-only for groups | Cascade rules documented |
+Decided in [ADR 0006](adr/0006-identity-and-retention.md):
 
-Document team policy before implementing erasure.
+| Action | MVP |
+| --- | --- |
+| Edit or delete a message | Not supported |
+| Deactivate account | `is_active` false; messages keep the sender |
+| Delete a room | Not supported |
+| Erase an account | Not supported; needs a later ADR |
 
 ## Attachments (future)
 

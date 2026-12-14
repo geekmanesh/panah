@@ -43,7 +43,7 @@ flowchart TB
 
 - **Next.js** is the only user-facing UI (App Router). Django template pages in `server/` are legacy from the cookiecutter scaffold and are **not** the product surface.
 - **REST** handles signup, login, token refresh, room list, message history, membership changes.
-- **WebSockets** handle message fan-out, presence (if enabled later), and delivery acknowledgements.
+- **WebSockets** handle message fan-out and delivery acknowledgements. Presence, typing, and read receipts are out of scope ([ADR 0005](adr/0005-realtime-session.md)).
 
 ## Stack (decided)
 
@@ -51,7 +51,7 @@ flowchart TB
 | --- | --- | --- |
 | API | **Django 6** + **DRF** | Existing project under `server/` |
 | Real-time | **Django Channels** + **Redis** channel layer | Replace stub in `config/websocket.py`; `django-redis` already present |
-| AuthN | **Username + password** → **JWT** (`djangorestframework-simplejwt`) | Access + refresh; blacklist or rotation on logout |
+| AuthN | **Username + password** → **JWT** (`djangorestframework-simplejwt`) | Access 15 minutes; refresh 7 days, rotated and blacklisted on logout |
 | AuthZ | **Room membership** | No room id without membership check on every read/write |
 | Primary DB | **PostgreSQL** | Messages and membership; migrations via Django |
 | Cache / pub-sub | **Redis** | Channel layer; optional cache for hot room metadata |
@@ -71,7 +71,7 @@ See [project-structure.md](project-structure.md) for directories and module boun
 
 - **User**: unique `username`, password hash (Argon2 via Django), no required email or phone.
 - **JWT issuance**: login returns access + refresh; refresh endpoint rotates tokens per [security.md](security.md).
-- **Migration note**: today’s cookiecutter stack uses django-allauth with mandatory email — **planned change** to username-only API registration aligned with Panah (see [roadmap.md](roadmap.md)).
+- **Migration note**: today’s cookiecutter stack uses django-allauth with mandatory email. Product registration **bypasses allauth** ([ADR 0006](adr/0006-identity-and-retention.md)).
 
 ### 2. Chat domain (new `apps.chat`)
 
@@ -123,7 +123,7 @@ sequenceDiagram
   W-->>N: message.new (other members)
 ```
 
-1. **Browser ↔ Next.js**: XSS is the main risk — no tokens in `localStorage` if avoidable; prefer memory for access token + `httpOnly` refresh cookie **or** BFF route handlers (document final choice in ADR when implementing).
+1. **Browser ↔ Next.js**: XSS is the main risk. Access JWT stays in memory. Refresh JWT is an `httpOnly` cookie set by a Next.js Route Handler ([ADR 0004](adr/0004-browser-token-storage.md)). Never use `localStorage` for tokens.
 2. **Next.js ↔ Django**: HTTPS only in production; CORS restricted to frontend origin; rate limits on login and send.
 3. **WebSocket**: treat like API — same user identity, room authorization on subscribe and on each send.
 4. **Logs**: no message body in application logs; request IDs only.
@@ -132,17 +132,17 @@ sequenceDiagram
 
 - **Stored**: username, password hash, room metadata, message text (and later attachments), membership, timestamps.
 - **Not stored by default**: email, phone, IP-based analytics, advertising ids, read receipts, typing indicators, “last seen”.
-- **Retention**: team-defined; document in [data-model.md](data-model.md) when deletion/export is implemented.
+- **Retention (MVP)**: no message edit or delete, no room delete, no account erasure. Deactivation keeps message history ([ADR 0006](adr/0006-identity-and-retention.md)).
 
 ## Reliability patterns
 
 | Concern | Approach |
 | --- | --- |
-| Duplicate sends | Client-generated `client_id` (UUID); unique per sender; server returns same `message_id` on retry |
-| Ordering | Server monotonic `sequence` per room (bigint) or time + sequence tie-break |
-| Missed events while offline | Client syncs via `GET /api/rooms/{id}/messages/?after=<sequence>` after reconnect |
+| Duplicate sends | Client-generated `client_id` (UUID); unique per sender; server returns the same message on retry |
+| Ordering | Server monotonic `sequence` per room |
+| Missed events while offline | `GET /api/rooms/{id}/messages/?after_sequence=` after reconnect |
 | Connection loss | Exponential backoff reconnect; replay pending outbound queue |
-| Backpressure | Rate limit sends per user; max message size enforced server-side |
+| Backpressure | 60 sends per user per minute; body max 8192 characters |
 
 ## Deployment topology (target)
 
@@ -181,3 +181,6 @@ The repository already contains a **cookiecutter-django** backend at `server/` (
 | [0001](adr/0001-monorepo-and-stack.md) | Monorepo, Django + Next.js split |
 | [0002](adr/0002-jwt-username-auth.md) | JWT, username-only identity |
 | [0003](adr/0003-frontend-ui-stack.md) | Next.js App Router, shadcn/ui |
+| [0004](adr/0004-browser-token-storage.md) | Access token in memory, refresh in httpOnly cookie |
+| [0005](adr/0005-realtime-session.md) | One multiplexed WebSocket and send contract |
+| [0006](adr/0006-identity-and-retention.md) | Username rules, JWT lifetimes, MVP retention |

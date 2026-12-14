@@ -22,5 +22,5 @@ The cookiecutter backend currently uses django-allauth with mandatory email veri
 ## Consequences
 
 - **Positive**: Stateless API scaling; fits Next.js; aligns with privacy goals.
-- **Negative**: Must handle XSS carefully (prefer memory + httpOnly refresh); token rotation complexity; migrate away from allauth-centric flows.
-- **Security**: Rate-limit login; Argon2 password hashing; generic login errors if enumeration is a concern.
+- **Negative**: Token rotation and blacklist add moving parts; product auth must leave allauth.
+- **Follow-up**: Lifetimes, username rules, and retention are fixed in [ADR 0006](0006-identity-and-retention.md). Browser storage is fixed in [ADR 0004](0004-browser-token-storage.md).

@@ -7,7 +7,7 @@ How live and historical messages flow between **Next.js**, **Django REST**, and 
 | Channel | Use |
 | --- | --- |
 | **WebSocket** | Real-time: new messages, acks, optional presence later |
-| **REST** | Room list, member management, history, login; fallback send if WS down |
+| **REST** | Room list, member management, history, login; `POST` message uses the same idempotent send service when the socket is down |
 
 ## WebSocket endpoint
 
@@ -15,17 +15,15 @@ How live and historical messages flow between **Next.js**, **Django REST**, and 
 wss://<host>/ws/chat/
 ```
 
-Single connection per browser session, multiplexing all rooms the user joined (recommended for MVP).
-
-Alternative (heavier): one socket per room — simpler consumer, more connections.
+One connection per browser tab, multiplexing every room the user belongs to ([ADR 0005](adr/0005-realtime-session.md)). Do not open one socket per room.
 
 ## Connection lifecycle
 
 1. Client opens WebSocket.
-2. Client sends **auth** frame within timeout (e.g. 10s) or server closes with `4401`.
+2. Client sends **auth** within **10 seconds** or the server closes with `4401`.
 3. Server validates JWT, binds `scope["user"]`.
-4. Server auto-subscribes client to channel groups for all rooms user is a member of (or lazy-subscribe on first `room.join`).
-5. Heartbeat: client `ping` / server `pong` every 30s (or use WS protocol ping).
+4. Server subscribes the connection to the channel group of **every room** the user belongs to. Membership changes update open connections.
+5. Heartbeat: client `ping` / server `pong` every 30 seconds.
 
 ## JSON event envelope
 
@@ -43,7 +41,6 @@ All frames are JSON objects with:
 | --- | --- |
 | `auth` | `{ "access_token": "<jwt>" }` |
 | `message.send` | `{ "room_id", "client_id", "body" }` |
-| `room.join` | `{ "room_id" }` — if lazy subscription |
 | `ping` | `{}` |
 
 ### Server → client
@@ -90,8 +87,7 @@ If `message.send` repeats the same `client_id` from the same user:
 | --- | --- |
 | `auth` | Valid JWT, user active |
 | `message.send` | User in `RoomMember` for `room_id` |
-| `room.join` | User is member |
-| REST history | Same membership via DRF permission |
+| REST history, send fallback, membership changes | Same membership via DRF permission |
 
 ## REST history (sync)
 
@@ -107,7 +103,7 @@ Response:
     {
       "id": "uuid",
       "room_id": "uuid",
-      "sender": { "id": "uuid", "username": "alice" },
+      "sender": { "username": "alice" },
       "sequence": 124,
       "body": "hello",
       "created_at": "2026-01-01T12:00:00Z"
@@ -119,16 +115,16 @@ Response:
 
 After WebSocket reconnect, client passes last known `sequence` to fill gaps.
 
-## Rate limits (recommended defaults)
+## Rate limits
 
 | Limit | Value |
 | --- | --- |
-| Messages per user per minute | 60 (tunable) |
-| Max body length | 8192 chars |
+| Messages per user per minute | 60 |
+| Max body length | 8192 characters |
 | Max rooms per user | 500 |
 | WS auth timeout | 10 s |
 
-Implement with Django ratelimit or Redis counters in `apps.chat`.
+Enforce in `apps.chat` (Redis counters or equivalent). These are product limits, not suggestions.
 
 ## Error codes (WebSocket `error.code`)
 

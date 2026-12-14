@@ -21,6 +21,9 @@ Private chat platform: Django API + Next.js UI, username/password JWT, minimal t
 | [0001](adr/0001-monorepo-and-stack.md) | Monorepo, Django + Next.js |
 | [0002](adr/0002-jwt-username-auth.md) | JWT, username-only |
 | [0003](adr/0003-frontend-ui-stack.md) | Next.js, shadcn/ui |
+| [0004](adr/0004-browser-token-storage.md) | Access token in memory, refresh in httpOnly cookie |
+| [0005](adr/0005-realtime-session.md) | One WebSocket, send contract, limits |
+| [0006](adr/0006-identity-and-retention.md) | Usernames, JWT lifetimes, MVP retention |
 
 ## Repository layout (short)
 

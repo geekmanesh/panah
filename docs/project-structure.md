@@ -93,7 +93,7 @@ apps/users/
 | POST | `/api/auth/register/` | Username + password create |
 | POST | `/api/auth/login/` | JWT pair |
 | POST | `/api/auth/refresh/` | Rotate access |
-| POST | `/api/auth/logout/` | Blacklist refresh (if enabled) |
+| POST | `/api/auth/logout/` | Blacklist refresh |
 | GET/PATCH | `/api/users/me/` | Current user |
 
 Legacy server-rendered `users/urls.py` and allauth flows are **not** used by the Next.js client.
@@ -211,7 +211,7 @@ frontend/src/
 | Variable | Example | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | REST base |
-| `NEXT_PUBLIC_WS_URL` | `ws://localhost:8000/ws` | WebSocket base |
+| `NEXT_PUBLIC_WS_URL` | `ws://localhost:8000/ws/chat/` | WebSocket endpoint |
 
 ## Cross-cutting concerns
 
