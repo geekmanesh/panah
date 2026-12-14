@@ -8,8 +8,8 @@ Panah is a chat product in a **privacy-sensitive** space. Security and authoriza
 | --- | --- |
 | **Authentication** | Username + password only (no email, no phone, no social login for product) |
 | **Token model** | **JWT** via `djangorestframework-simplejwt` |
-| **Access token** | Short TTL (recommended **15 minutes**); sent as `Authorization: Bearer` |
-| **Refresh token** | Longer TTL (recommended **7 days**); rotation on use; blacklist on logout when enabled |
+| **Access token** | **15 minutes**; sent as `Authorization: Bearer`; memory only ([ADR 0004](adr/0004-browser-token-storage.md)) |
+| **Refresh token** | **7 days**; rotated on every use; blacklisted on logout |
 | **Password storage** | Django default **Argon2** (`argon2-cffi` in project) |
 | **Authorization** | **Room membership**; default deny on all chat resources |
 | **MFA** | Not in MVP; django-allauth MFA present in scaffold — disable for API-only path or remove later |
@@ -17,18 +17,17 @@ Panah is a chat product in a **privacy-sensitive** space. Security and authoriza
 
 ### Registration and login rules
 
-- Usernames: unique, case-insensitive comparison recommended; restrict charset (e.g. `[a-zA-Z0-9_]{3,32}`).
-- Passwords: Django validators (length, common password, similarity).
-- No email verification step in the Panah client flow.
-- Generic errors on login failure: “Invalid credentials” (no username enumeration if policy requires).
+- Usernames: `^[a-z0-9_]{3,32}$`, stored lowercase, unique ([ADR 0006](adr/0006-identity-and-retention.md)).
+- Passwords: Django validators (length, common password, similarity) and Argon2.
+- No email verification. Product registration does not use django-allauth.
+- Login failure text is always “Invalid credentials”.
 
 ### JWT claims (minimal)
 
 Include only what the client needs:
 
-- `sub` / `user_id`
-- `username` (optional display)
-- `exp`, `iat`, `jti` (if blacklisting)
+- `user_id`
+- `exp`, `iat`, `jti` (blacklist is on)
 
 Do **not** embed roles in JWT for chat; load membership from DB per request/consumer.
 
@@ -85,11 +84,9 @@ Preferred transport: **WSS** behind TLS-terminated proxy.
 
 | Approach | XSS risk | Recommendation |
 | --- | --- | --- |
-| Access in memory | Lower exposure window | **Use for access token** |
-| Refresh in `httpOnly` cookie | Refresh not readable by JS | **Preferred for refresh** |
-| Both in `localStorage` | High | **Avoid** |
-
-Implement refresh-via-Route-Handler when wiring auth (see [frontend.md](frontend.md)).
+| Access in memory | Lower exposure window | **Required** |
+| Refresh in `httpOnly` cookie via Next.js Route Handler | Refresh not readable by JS | **Required** ([ADR 0004](adr/0004-browser-token-storage.md)) |
+| Either token in `localStorage` | High | **Forbidden** |
 
 ## Security review triggers
 
@@ -114,3 +111,5 @@ Human review before merge when changing:
 - [architecture.md](architecture.md)
 - [messaging.md](messaging.md)
 - [ADR 0002](adr/0002-jwt-username-auth.md)
+- [ADR 0004](adr/0004-browser-token-storage.md)
+- [ADR 0006](adr/0006-identity-and-retention.md)

@@ -55,7 +55,7 @@ cd server
 uv run python manage.py createsuperuser
 ```
 
-Product users will eventually be created via **`POST /api/auth/register/`** (JWT), not email-based allauth signup.
+Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return a JWT pair. Refresh is **`POST /api/auth/refresh/`**. The Next.js app stores the refresh token in an httpOnly cookie.
 
 ## Frontend (`frontend/`)
 

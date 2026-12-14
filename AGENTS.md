@@ -61,4 +61,5 @@ Legacy cookiecutter **Django templates** and **allauth email flows** are not the
 | Schema | `docs/data-model.md` |
 | UI | `docs/frontend.md` |
 | Security | `docs/security.md` |
+| Locked product choices | `docs/adr/` (0001–0006) |
 | Milestones | `docs/roadmap.md` |

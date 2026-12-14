@@ -47,8 +47,8 @@ Unauthenticated users hitting `/` or `/c/*` redirect to `/login`.
 
 Align with [security.md](security.md):
 
-- **Access JWT**: short-lived; held in **memory** (React context/module singleton), not `localStorage`.
-- **Refresh JWT**: prefer **`httpOnly` `Secure` cookie** set via Next.js Route Handler proxy to Django refresh endpoint (reduces XSS impact). If pure SPA-to-Django is required initially, document the tradeoff and migrate to cookie.
+- **Access JWT**: 15 minutes; held in **memory** (React context or module singleton), never `localStorage`.
+- **Refresh JWT**: **`httpOnly` `Secure` `SameSite=Lax` cookie** set by a Next.js Route Handler that proxies Django. The browser does not call the refresh URL itself ([ADR 0004](adr/0004-browser-token-storage.md)).
 
 `lib/api/client.ts` attaches `Authorization: Bearer <access>` on REST calls.
 

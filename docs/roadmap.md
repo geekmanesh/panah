@@ -7,13 +7,14 @@
 ### Deliverables
 
 - [x] Architecture, structure, security, messaging docs
-- [ ] `apps.chat` Django app (models, migrations, admin optional)
-- [ ] Django Channels + Redis channel layer wired in ASGI
-- [ ] JWT auth (`simplejwt`) — register/login/refresh; username-only
-- [ ] Remove product dependence on email verification for API users
-- [ ] Scaffold `frontend/` (Next.js + shadcn + TanStack Query)
-- [ ] Root `README.md` linking to `docs/getting-started.md`
-- [ ] CI: `server` pytest + frontend lint/build
+- [x] ADRs 0001–0006 (stack, JWT, UI, token storage, realtime contract, identity and retention)
+- [x] `apps.chat` Django app (models, migrations, admin optional)
+- [x] Django Channels + Redis channel layer wired in ASGI
+- [x] JWT auth (`simplejwt`) — register/login/refresh; username-only
+- [x] Remove product dependence on email verification for API users
+- [x] Scaffold `frontend/` (Next.js + shadcn + TanStack Query)
+- [x] Root `README.md` linking to `docs/`
+- [x] CI: `server` pytest + frontend lint/build
 
 ### Exit criteria
 
@@ -49,6 +50,6 @@
 Track removal separately from features:
 
 - [ ] Django template home/about pages from user journey
-- [ ] DRF Token auth default → JWT only
+- [x] DRF Token auth default → JWT only
 - [ ] allauth email-mandatory signup not used by API
-- [ ] Replace `config/websocket.py` stub with Channels router
+- [x] Replace `config/websocket.py` stub with Channels router
