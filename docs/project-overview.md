@@ -20,7 +20,7 @@ Self-hosted-style private messaging: sign up with a username, join rooms, send m
 | --- | --- |
 | **Team member** | Register, pick a username, DM or join groups, chat in the browser |
 | **Group admin** | Create groups, add/remove members (within product rules) |
-| **Operator / developer** | Run `server` + `frontend`, monitor health, use Django admin sparingly |
+| **Operator / developer** | Run `server` + `client`, monitor health, use Django admin sparingly |
 
 ## Core user stories (MVP+)
 
@@ -63,6 +63,6 @@ Self-hosted-style private messaging: sign up with a username, join rooms, send m
 | [project-structure.md](project-structure.md) | Repo layout |
 | [data-model.md](data-model.md) | Tables and relationships |
 | [messaging.md](messaging.md) | WebSocket + REST behavior |
-| [frontend.md](frontend.md) | Next.js UI stack |
+| [client.md](client.md) | Next.js client |
 | [security.md](security.md) | Auth and threat model |
 | [roadmap.md](roadmap.md) | Milestones |

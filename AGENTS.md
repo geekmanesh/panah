@@ -7,8 +7,8 @@ Instructions for coding agents working in this repository.
 | Field | Value |
 | --- | --- |
 | **Product** | Private chat (DM + groups), minimal tracking, no email/phone |
-| **Backend** | Django 6 + DRF + Channels — `server/` |
-| **Frontend** | Next.js App Router + shadcn/ui — `frontend/` (scaffold pending) |
+| **Backend** | Django 6 modular monolith (DRF + Channels) — `server/` |
+| **Client** | Next.js App Router + shadcn/ui — `client/` (after the API) |
 | **Auth** | Username + password, **JWT** (simplejwt) |
 | **Data** | PostgreSQL + Redis (channel layer) |
 | **Stance** | **Security-first** |
@@ -19,10 +19,10 @@ Canonical design: [`docs/architecture.md`](docs/architecture.md) and [`docs/proj
 
 | Path | Purpose |
 | --- | --- |
-| `server/apps/users/` | User model and auth API (evolve to JWT username-only) |
-| `server/apps/chat/` | **Create** — rooms, messages, WebSocket consumers |
-| `server/config/` | Settings, URLs, ASGI, API router |
-| `frontend/` | **Create** — Next.js client per `docs/frontend.md` |
+| `server/apps/users/` | Identity module. Other modules call `public.py`, not `models` |
+| `server/apps/chat/` | Chat module: rooms, messages, WebSocket consumers |
+| `server/config/` | Composition root: settings, URLs, ASGI, API router |
+| `client/` | Next.js client per `docs/client.md` — after the API |
 | `docs/` | Product and engineering truth |
 
 Legacy cookiecutter **Django templates** and **allauth email flows** are not the Panah product path.
@@ -39,12 +39,14 @@ Legacy cookiecutter **Django templates** and **allauth email flows** are not the
 
 ## Implementation order (recommended)
 
+Current work is the **server API**. The client comes after the API for that slice exists ([ADR 0007](docs/adr/0007-modular-monolith.md)).
+
 1. JWT register/login + user model without required email (API)
 2. `apps.chat` models and migrations
 3. Channels + Redis + room consumer + `message.send` path
 4. REST room list + history
-5. `frontend/` auth + inbox + single room view
-6. Tests for non-member access and idempotent `client_id`
+5. Tests for non-member access and idempotent `client_id`
+6. `client/` auth + inbox + single room view
 
 ## Working conventions
 
@@ -59,7 +61,7 @@ Legacy cookiecutter **Django templates** and **allauth email flows** are not the
 | --- | --- |
 | Messaging protocol | `docs/messaging.md` |
 | Schema | `docs/data-model.md` |
-| UI | `docs/frontend.md` |
+| UI | `docs/client.md` |
 | Security | `docs/security.md` |
-| Locked product choices | `docs/adr/` (0001–0006) |
+| Locked product choices | `docs/adr/` (0001–0007) |
 | Milestones | `docs/roadmap.md` |

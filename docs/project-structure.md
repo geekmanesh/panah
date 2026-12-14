@@ -1,6 +1,6 @@
 # Project structure
 
-Monorepo layout for Panah. **Backend lives in `server/`** (existing). **Frontend will live in `frontend/`** (to be scaffolded). Root-level `docs/` and `AGENTS.md` apply to both.
+Monorepo layout for Panah. **`server/` is a modular monolith** ([ADR 0007](adr/0007-modular-monolith.md)): one Django process, identity and chat as modules, `config` as the composition root. **The Next.js UI lives in `client/`.** Root-level `docs/` and `AGENTS.md` apply to both. Current work is the server API.
 
 ## Repository tree (target)
 
@@ -11,7 +11,7 @@ panah/
 │   ├── adr/                  # Architecture decision records
 │   ├── architecture.md
 │   ├── data-model.md
-│   ├── frontend.md
+│   ├── client.md
 │   ├── messaging.md
 │   ├── project-overview.md
 │   ├── project-structure.md  # This file
@@ -19,10 +19,10 @@ panah/
 │   ├── getting-started.md
 │   └── roadmap.md
 │
-├── server/                   # Django backend (API + WebSocket + admin)
+├── server/                   # Modular monolith (API + WebSocket + admin)
 │   ├── apps/
-│   │   ├── users/            # User model, auth API, profile
-│   │   ├── chat/             # NEW — rooms, messages, consumers
+│   │   ├── users/            # Identity module (app label stays `users`)
+│   │   ├── chat/             # Chat module — rooms, messages, consumers
 │   │   ├── contrib/          # Cookiecutter contrib (sites, etc.)
 │   │   ├── static/           # Legacy static (admin); not product UI
 │   │   └── templates/        # Legacy templates; deprecate for product
@@ -42,7 +42,7 @@ panah/
 │   ├── tests/                # Repo-level tests (if any)
 │   └── docker-compose.*.yml  # Local/prod stacks
 │
-└── frontend/                 # NEW — Next.js web app
+└── client/                   # Next.js web app (after the API)
     ├── src/
     │   ├── app/              # App Router pages and layouts
     │   ├── components/       # UI and feature components
@@ -57,8 +57,18 @@ panah/
 
 Optional later:
 
-- `panah/.github/workflows/` — CI for server + frontend
+- `panah/.github/workflows/` — CI for server + client
 - `panah/Makefile` or `justfile` — wrapper commands at repo root
+
+## Server modules
+
+| Module | Path | Public surface | Private |
+| --- | --- | --- | --- |
+| Identity | `apps/users/` | `public.py` for other modules; `api/` mounted by `config` | `models`, allauth adapters, template views |
+| Chat | `apps/chat/` | `services.py`, `selectors.py`; `api/` and `consumers.py` mounted by `config` | `models` |
+| Composition root | `config/` | Settings, `urls`, `asgi`, `api_router` | Domain rules do not live here |
+
+Cross-module rule: chat calls `apps.users.public` (for example `get_active_user`). It does not import `apps.users.models` at runtime. User foreign keys use `settings.AUTH_USER_MODEL`. The Django app label stays `users`.
 
 ## Backend (`server/`)
 
@@ -73,11 +83,12 @@ Optional later:
 
 ### Django apps
 
-#### `apps.users` (existing — adapt)
+#### `apps.users` — identity
 
 ```
 apps/users/
-├── models.py           # User: username-centric AbstractUser
+├── public.py           # Cross-module API (get_active_user)
+├── models.py           # User: username-centric AbstractUser (private to this module)
 ├── api/
 │   ├── serializers.py
 │   └── views.py        # → split auth (login/register/refresh) vs profile
@@ -96,9 +107,9 @@ apps/users/
 | POST | `/api/auth/logout/` | Blacklist refresh |
 | GET/PATCH | `/api/users/me/` | Current user |
 
-Legacy server-rendered `users/urls.py` and allauth flows are **not** used by the Next.js client.
+Legacy server-rendered `users/urls.py` and allauth flows are **not** used by the Next.js client. Other modules use `public.py`, not these views.
 
-#### `apps.chat` (new)
+#### `apps.chat` — chat module
 
 ```
 apps/chat/
@@ -163,12 +174,12 @@ Keep until removed intentionally:
 - Django **admin** for support
 - **drf-spectacular** for API docs (restrict in production)
 
-## Frontend (`frontend/`)
+## Client (`client/`)
 
-Detailed conventions: [frontend.md](frontend.md).
+Detailed conventions: [client.md](client.md). Build screens after the API for that slice exists.
 
 ```
-frontend/src/
+client/src/
 ├── app/
 │   ├── layout.tsx              # Root layout, fonts, providers
 │   ├── (auth)/
@@ -206,7 +217,7 @@ frontend/src/
         └── ws.ts
 ```
 
-**Environment variables** (`frontend/.env.local`):
+**Environment variables** (`client/.env.local`):
 
 | Variable | Example | Purpose |
 | --- | --- | --- |
@@ -218,7 +229,7 @@ frontend/src/
 | Concern | Location |
 | --- | --- |
 | OpenAPI schema | `server` — `/api/schema/` |
-| CORS | `django-cors-headers` — frontend origin only |
+| CORS | `django-cors-headers` — client origin only |
 | i18n | English first; Django `locale/` exists if needed later |
 | Secrets | `.envs/`, never committed; document in `getting-started.md` |
 
@@ -238,6 +249,6 @@ frontend/src/
 | --- | --- |
 | Django | `uv run pytest` |
 | Type check | `uv run mypy apps` |
-| Frontend (when added) | `npm run test` / `npm run lint` from `frontend/` |
+| Client | `npm run lint` from `client/` |
 
 Security-sensitive tests first: auth, non-member room access, JWT expiry, WS auth failure.

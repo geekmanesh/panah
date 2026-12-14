@@ -1,13 +1,13 @@
 # Getting started
 
-Panah is a **monorepo**: Django backend in `server/`, Next.js frontend in `frontend/` (scaffold when milestone 0 completes). This page focuses on what works today in `server/`.
+Panah is a **monorepo**: a Django modular monolith in `server/`, and a Next.js client in `client/`. Current work is the API ([ADR 0007](adr/0007-modular-monolith.md)). This page focuses on `server/`.
 
 ## Prerequisites
 
 - **Python 3.14** (see `server/.python-version`)
 - **[uv](https://docs.astral.sh/uv/)** for Python deps
 - **Docker** + Compose for Postgres/Redis (cookiecutter layout)
-- **Node.js 20+** when working on `frontend/`
+- **Node.js 20+** when working on `client/`
 
 ## Backend (`server/`)
 
@@ -57,24 +57,24 @@ uv run python manage.py createsuperuser
 
 Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return a JWT pair. Refresh is **`POST /api/auth/refresh/`**. The Next.js app stores the refresh token in an httpOnly cookie.
 
-## Frontend (`frontend/`)
+## Client (`client/`)
 
-Not scaffolded yet. When added:
+The Next.js app is already in `client/`. Product screens wait on the API. To run the shell:
 
 ```bash
-cd frontend
+cd client
 npm install
 npm run dev
 ```
 
-Set in `frontend/.env.local`:
+Set in `client/.env.local`:
 
 ```
 NEXT_PUBLIC_API_URL=http://localhost:8000
 NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws/chat/
 ```
 
-See [frontend.md](frontend.md) for create-next-app steps.
+See [client.md](client.md).
 
 ## API exploration
 

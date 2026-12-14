@@ -45,7 +45,7 @@ Split changes into **separate commits** when they belong to different concerns. 
 | --- | --- |
 | `docs` | `docs/`, `AGENTS.md`, `*.md` only |
 | `server` / scope | `server/` application, migrations, settings |
-| `frontend` | `frontend/` |
+| `client` | `client/` |
 | `ci` | `.github/`, workflows only |
 | `chore` | tooling, ignore files, meta |
 

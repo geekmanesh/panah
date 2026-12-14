@@ -42,8 +42,8 @@ jobs:
         working-directory: server
         run: uv run pytest
 
-  frontend:
-    name: Frontend lint and build
+  client:
+    name: Client lint and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,15 +51,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: client/package-lock.json
       - name: Install
-        working-directory: frontend
+        working-directory: client
         run: npm ci
       - name: Lint
-        working-directory: frontend
+        working-directory: client
         run: npm run lint
       - name: Build
-        working-directory: frontend
+        working-directory: client
         env:
           DJANGO_API_URL: http://localhost:8000
           NEXT_PUBLIC_API_URL: http://localhost:8000

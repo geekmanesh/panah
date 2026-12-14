@@ -6,7 +6,7 @@ Accepted — December 2026
 
 ## Context
 
-The team did not have a fixed UI preference and asked for a **maintainable, clean** frontend.
+The team did not have a fixed UI preference and asked for a **maintainable, clean** client. The app directory is `client/` ([ADR 0007](0007-modular-monolith.md)).
 
 ## Decision
 
@@ -22,4 +22,4 @@ No analytics or social SDKs in the default template.
 
 - **Positive**: Large community; predictable patterns; chat UI built from ScrollArea, Input, Button, Avatar.
 - **Negative**: shadcn is copy-paste maintenance on upgrades; need discipline to keep `components/ui` dumb.
-- **Follow-up**: Run `create-next-app` in `frontend/`, initialize shadcn, add auth and inbox routes per [frontend.md](../frontend.md).
+- **Follow-up**: The app is in `client/`. Auth and inbox routes follow [client.md](../client.md) after the API for that slice exists.
