@@ -2,24 +2,24 @@
 
 ## Milestone 0 — Foundation (current)
 
-**Goal:** Documented architecture, align backend scaffold with Panah direction, add frontend skeleton.
+**Goal:** Documented architecture, align the server modular monolith with Panah, keep the client skeleton until the API is ready.
 
 ### Deliverables
 
 - [x] Architecture, structure, security, messaging docs
-- [x] ADRs 0001–0006 (stack, JWT, UI, token storage, realtime contract, identity and retention)
+- [x] ADRs 0001–0007 (stack, JWT, UI, token storage, realtime contract, identity and retention, modular monolith)
 - [x] `apps.chat` Django app (models, migrations, admin optional)
 - [x] Django Channels + Redis channel layer wired in ASGI
 - [x] JWT auth (`simplejwt`) — register/login/refresh; username-only
 - [x] Remove product dependence on email verification for API users
-- [x] Scaffold `frontend/` (Next.js + shadcn + TanStack Query)
+- [x] Scaffold `client/` (Next.js + shadcn + TanStack Query)
 - [x] Root `README.md` linking to `docs/`
-- [x] CI: `server` pytest + frontend lint/build
+- [x] CI: `server` pytest + client lint/build
 
 ### Exit criteria
 
 - Local dev: API health, WS auth handshake, one integration test for send message
-- Frontend can login and load empty inbox against local API
+- Client can login and load an empty inbox against the local API (after the API slice)
 
 ## Milestone 1 — Core chat
 

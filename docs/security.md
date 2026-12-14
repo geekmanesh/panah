@@ -65,7 +65,7 @@ Preferred transport: **WSS** behind TLS-terminated proxy.
 | Topic | Policy |
 | --- | --- |
 | Secrets | `SECRET_KEY`, DB passwords, JWT signing — env only |
-| CORS | Allow only frontend origins (`http://localhost:3000` dev) |
+| CORS | Allow only the client origin (`http://localhost:3000` dev) |
 | CSRF | Less relevant for Bearer JWT from SPA; required if refresh in cookie + same-site |
 | Headers | `SECURE_*`, CSP on Next.js; restrict `connect-src` to API/WS |
 | SQL | ORM only |
@@ -76,7 +76,7 @@ Preferred transport: **WSS** behind TLS-terminated proxy.
 ## Privacy (minimal tracking)
 
 - No email/phone collection.
-- No third-party analytics in frontend.
+- No third-party analytics in the client.
 - Application logs: **no message body**, no JWT, no passwords.
 - Optional features that increase tracking (read receipts, last seen) require explicit ADR and UI opt-in.
 

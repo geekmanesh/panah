@@ -18,5 +18,5 @@ The Next.js client must call Django with a short-lived access JWT and renew it w
 ## Consequences
 
 - **Positive**: An XSS bug cannot read the refresh token. Access tokens expire in 15 minutes (see [ADR 0006](0006-identity-and-retention.md)).
-- **Negative**: Auth needs a small backend-for-frontend route in `frontend/`. Cookie and CORS settings must stay aligned (`CSRF` if the cookie is used on same-site POSTs).
+- **Negative**: Auth needs a small Route Handler in `client/` that proxies refresh. Cookie and CORS settings must stay aligned (`CSRF` if the cookie is used on same-site POSTs).
 - **Rejected**: Both tokens in `localStorage`.

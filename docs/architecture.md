@@ -9,7 +9,7 @@ Panah is a **privacy-oriented chat platform**: direct messages and groups, **use
 | Fast, reliable chat | WebSockets for live delivery; REST for history and commands; idempotent sends |
 | Minimal tracking | No product analytics, no contact graph from PII; optional features (read receipts, typing) off by default |
 | No email / phone | Custom user model path: username-centric signup; remove mandatory email from auth flows |
-| Internal team, clear ownership | Monorepo: Django API + Next.js UI; docs and ADRs beside code |
+| Internal team, clear ownership | Monorepo: one Django modular monolith + Next.js client; docs and ADRs beside code |
 | Security-first | JWT with short access tokens; every room action checked against membership |
 
 ## System context
@@ -55,15 +55,22 @@ flowchart TB
 | AuthZ | **Room membership** | No room id without membership check on every read/write |
 | Primary DB | **PostgreSQL** | Messages and membership; migrations via Django |
 | Cache / pub-sub | **Redis** | Channel layer; optional cache for hot room metadata |
-| Frontend | **Next.js** (App Router) + **TypeScript** | New tree at `frontend/` |
+| Client | **Next.js** (App Router) + **TypeScript** | `client/`; product work after the API |
 | UI kit | **Tailwind CSS** + **shadcn/ui** | Accessible Radix primitives; easy to keep visually consistent |
 | Client data | **TanStack Query** | REST caching, retries, pagination |
 | Live client | **Native WebSocket** (+ small `lib/ws` helper) | Thin wrapper for reconnect and auth handshake |
 | API schema | **drf-spectacular** | OpenAPI for client codegen optional later |
 | Packaging (Python) | **uv** + `pyproject.toml` | Already in `server/` |
-| Local / deploy | **Docker Compose** (cookiecutter layout) | Extend compose for Channels + frontend dev |
+| Local / deploy | **Docker Compose** (cookiecutter layout) | Extend compose for Channels + client dev |
+| Server shape | **Modular monolith** | One Django process; identity and chat modules ([ADR 0007](adr/0007-modular-monolith.md)) |
 
 See [project-structure.md](project-structure.md) for directories and module boundaries.
+
+## Server: modular monolith
+
+`server/` is one deployable ([ADR 0007](adr/0007-modular-monolith.md)). Identity (`apps.users`) and chat (`apps.chat`) own their tables. `config` is the composition root: it mounts HTTP and WebSocket adapters and does not contain domain rules. Modules do not import `config`, and they do not import each other’s models at runtime. Chat resolves a user through `apps.users.public`. The Next.js program in `client/` is outside the monolith.
+
+Current work is this API. Client features wait until the API for that slice exists.
 
 ## Logical components
 
@@ -89,11 +96,12 @@ See [project-structure.md](project-structure.md) for directories and module boun
 - **Auth**: client completes JWT validation before joining room groups (see [messaging.md](messaging.md)).
 - **Scale-out**: Redis channel layer so multiple Uvicorn/Daphne workers see the same rooms.
 
-### 4. Web app (`frontend/`)
+### 4. Web client (`client/`)
 
 - **Routes**: `/login`, `/register`, `/` → inbox, `/c/[roomId]` → conversation.
 - **State**: TanStack Query for lists/history; WebSocket for incremental events.
-- **No third-party analytics** in frontend dependencies by policy.
+- **No third-party analytics** in client dependencies by policy.
+- **When**: after the server API for that screen exists.
 
 ### 5. Ops (existing, trimmed over time)
 
@@ -124,7 +132,7 @@ sequenceDiagram
 ```
 
 1. **Browser ↔ Next.js**: XSS is the main risk. Access JWT stays in memory. Refresh JWT is an `httpOnly` cookie set by a Next.js Route Handler ([ADR 0004](adr/0004-browser-token-storage.md)). Never use `localStorage` for tokens.
-2. **Next.js ↔ Django**: HTTPS only in production; CORS restricted to frontend origin; rate limits on login and send.
+2. **Next.js ↔ Django**: HTTPS only in production; CORS restricted to the client origin; rate limits on login and send.
 3. **WebSocket**: treat like API — same user identity, room authorization on subscribe and on each send.
 4. **Logs**: no message body in application logs; request IDs only.
 
@@ -171,7 +179,7 @@ The repository already contains a **cookiecutter-django** backend at `server/` (
 
 1. Add **Channels**, **simplejwt**, and **`apps.chat`**.
 2. Switch product auth to **JWT username/password**; strip mandatory email from signup flows used by the API.
-3. Scaffold **`frontend/`** Next.js app per [frontend.md](frontend.md).
+3. Keep the Next.js app at **`client/`** per [client.md](client.md). Build it after the API.
 4. Point humans at **`docs/getting-started.md`** instead of legacy template README flows.
 
 ## Architecture decision records
@@ -180,7 +188,8 @@ The repository already contains a **cookiecutter-django** backend at `server/` (
 | --- | --- |
 | [0001](adr/0001-monorepo-and-stack.md) | Monorepo, Django + Next.js split |
 | [0002](adr/0002-jwt-username-auth.md) | JWT, username-only identity |
-| [0003](adr/0003-frontend-ui-stack.md) | Next.js App Router, shadcn/ui |
+| [0003](adr/0003-client-ui-stack.md) | Next.js App Router, shadcn/ui |
 | [0004](adr/0004-browser-token-storage.md) | Access token in memory, refresh in httpOnly cookie |
 | [0005](adr/0005-realtime-session.md) | One multiplexed WebSocket and send contract |
 | [0006](adr/0006-identity-and-retention.md) | Username rules, JWT lifetimes, MVP retention |
+| [0007](adr/0007-modular-monolith.md) | Modular monolith server; UI tree is `client/` |

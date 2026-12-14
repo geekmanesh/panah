@@ -1,6 +1,6 @@
-# Frontend
+# Client
 
-Panah’s UI is a **Next.js** application in `frontend/`, speaking to Django over **REST + WebSocket**. This stack was chosen for maintainability, typing, and a clean default look without a heavy custom design system.
+Panah’s UI is a **Next.js** application in `client/`, speaking to Django over **REST + WebSocket**. This stack was chosen for maintainability, typing, and a clean default look without a heavy custom design system. Product work here starts after the server API for that slice exists ([ADR 0007](adr/0007-modular-monolith.md)).
 
 ## Stack
 
@@ -96,13 +96,13 @@ Do not add:
 - Social login SDKs
 - Remote font tracking beyond self-hosted or `next/font`
 
-## Scaffold commands (when creating `frontend/`)
+## App location
 
-From repo root:
+The app is `client/` at the repo root. Recreate it only if that tree is missing:
 
 ```bash
-npx create-next-app@latest frontend --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"
-cd frontend
+npx create-next-app@latest client --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"
+cd client
 npx shadcn@latest init
 ```
 
