@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import asyncio
 import json
+from typing import TYPE_CHECKING
 from typing import Any
 from uuid import UUID
 
@@ -14,7 +17,10 @@ from apps.chat.exceptions import ChatError
 from apps.chat.exceptions import UnauthorizedChatError
 from apps.chat.models import Room
 from apps.chat.services import send_message
-from apps.users.models import User
+from apps.users.public import get_active_user
+
+if TYPE_CHECKING:
+    from apps.users.models import User
 
 UNAUTHORIZED = "unauthorized"
 BAD_PAYLOAD = "Bad payload"
@@ -26,7 +32,7 @@ def user_from_access_token(token: str) -> User:
         access = AccessToken(token)
     except TokenError as exc:
         raise UnauthorizedChatError(UNAUTHORIZED) from exc
-    user = User.objects.filter(pk=access.get("user_id"), is_active=True).first()
+    user = get_active_user(access.get("user_id"))
     if user is None:
         raise UnauthorizedChatError(UNAUTHORIZED)
     return user
