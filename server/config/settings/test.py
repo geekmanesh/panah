@@ -2,6 +2,13 @@
 With these settings, tests run faster.
 """
 
+import os
+
+os.environ.setdefault("POSTGRES_DB", "panah")
+os.environ.setdefault("POSTGRES_USER", "panah")
+os.environ.setdefault("POSTGRES_PASSWORD", "panah")
+os.environ.setdefault("POSTGRES_HOST", "localhost")
+
 from .base import *  # noqa: F403
 from .base import TEMPLATES
 from .base import env
@@ -34,5 +41,6 @@ TEMPLATES[0]["OPTIONS"]["debug"] = True  # type: ignore[index]
 # ------------------------------------------------------------------------------
 # https://docs.djangoproject.com/en/dev/ref/settings/#media-url
 MEDIA_URL = "http://media.testserver/"
-# Your stuff...
-# ------------------------------------------------------------------------------
+CHANNEL_LAYERS = {
+    "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+}
