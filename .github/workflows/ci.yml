@@ -28,19 +28,26 @@ jobs:
       POSTGRES_USER: panah
       POSTGRES_PASSWORD: panah
       POSTGRES_HOST: localhost
+      JWT_SECRET: ci-secret-ci-secret-ci-secret-32
     steps:
       - uses: actions/checkout@v4
-      - name: Install libpq headers
-        run: sudo apt-get update && sudo apt-get install -y libpq-dev
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
         with:
-          working-directory: server
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
       - name: Install dependencies
         working-directory: server
-        run: uv sync --group dev
-      - name: Pytest
+        run: npm ci
+      - name: Unit tests
         working-directory: server
-        run: uv run pytest
+        run: npm test
+      - name: Typecheck
+        working-directory: server
+        run: npm run typecheck
+      - name: HTTP tests
+        working-directory: server
+        run: npm run test:e2e
 
   client:
     name: Client lint and build
