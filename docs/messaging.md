@@ -1,6 +1,6 @@
 # Messaging
 
-How live and historical messages flow between **Next.js**, **Django REST**, and **Django Channels**.
+How live and historical messages will flow between **Next.js**, the **NestJS REST API**, and a **NestJS WebSocket gateway**. The gateway and chat REST routes are not implemented yet. This document is the contract for that module. Paths below stay the target.
 
 ## Channels
 
@@ -124,7 +124,7 @@ After WebSocket reconnect, client passes last known `sequence` to fill gaps.
 | Max rooms per user | 500 |
 | WS auth timeout | 10 s |
 
-Enforce in `apps.chat` (Redis counters or equivalent). These are product limits, not suggestions.
+Enforce in the chat module (Redis counters or equivalent) when it is built. These are product limits, not suggestions.
 
 ## Error codes (WebSocket `error.code`)
 

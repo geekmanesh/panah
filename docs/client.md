@@ -1,6 +1,6 @@
 # Client
 
-Panah’s UI is a **Next.js** application in `client/`, speaking to Django over **REST + WebSocket**. This stack was chosen for maintainability, typing, and a clean default look without a heavy custom design system. Product work here starts after the server API for that slice exists ([ADR 0007](adr/0007-modular-monolith.md)).
+Panah’s UI is a **Next.js** application in `client/`, speaking to the NestJS API over **REST**, and later **WebSocket**. This stack was chosen for maintainability, typing, and a clean default look without a heavy custom design system. Product work here starts after the server API for that slice exists ([ADR 0008](adr/0008-nestjs-ddd.md)). The auth Route Handlers and `DJANGO_API_URL` name are unchanged; that variable is the API base URL.
 
 ## Stack
 
@@ -48,7 +48,7 @@ Unauthenticated users hitting `/` or `/c/*` redirect to `/login`.
 Align with [security.md](security.md):
 
 - **Access JWT**: 15 minutes; held in **memory** (React context or module singleton), never `localStorage`.
-- **Refresh JWT**: **`httpOnly` `Secure` `SameSite=Lax` cookie** set by a Next.js Route Handler that proxies Django. The browser does not call the refresh URL itself ([ADR 0004](adr/0004-browser-token-storage.md)).
+- **Refresh JWT**: **`httpOnly` `Secure` `SameSite=Lax` cookie** set by a Next.js Route Handler that proxies the API. The browser does not call the refresh URL itself ([ADR 0004](adr/0004-browser-token-storage.md)).
 
 `lib/api/client.ts` attaches `Authorization: Bearer <access>` on REST calls.
 

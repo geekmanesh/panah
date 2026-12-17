@@ -2,7 +2,7 @@
 
 Private chat for a small team: direct messages and groups, username and password only, no email or phone, minimal tracking.
 
-The API is a Django modular monolith under `server/`. The product UI is a Next.js app under `client/`. Current work is the API; client features follow. Django template pages in `server/` are leftover scaffold, not the product. See [ADR 0007](docs/adr/0007-modular-monolith.md).
+The API is a NestJS modular monolith under `server/` ([ADR 0008](docs/adr/0008-nestjs-ddd.md)). The product UI is a Next.js app under `client/`. Identity (register, login, user) is the current API. Chat is not built yet. The Next.js auth proxies are unchanged.
 
 ## Documentation
 
@@ -16,4 +16,4 @@ Start at [docs/README.md](docs/README.md).
 | What is decided | [ADRs](docs/README.md#architecture-decision-records) |
 | What to build next | [Roadmap](docs/roadmap.md) |
 
-Accepted choices live in `docs/adr/0001` through `docs/adr/0007` (stack, JWT, UI, token storage, realtime contract, identity and retention, modular monolith). Do not reopen those without a new ADR.
+Accepted choices live in `docs/adr/`. ADR 0008 replaces the Django backend. Do not reopen a decision without a new ADR.

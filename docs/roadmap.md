@@ -1,41 +1,43 @@
 # Roadmap
 
-## Milestone 0 — Foundation (current)
+## Milestone 0 — Foundation
 
-**Goal:** Documented architecture, align the server modular monolith with Panah, keep the client skeleton until the API is ready.
+**Goal:** Documented architecture and a NestJS identity API. The client skeleton stays; its auth proxies are unchanged.
 
 ### Deliverables
 
-- [x] Architecture, structure, security, messaging docs
-- [x] ADRs 0001–0007 (stack, JWT, UI, token storage, realtime contract, identity and retention, modular monolith)
-- [x] `apps.chat` Django app (models, migrations, admin optional)
-- [x] Django Channels + Redis channel layer wired in ASGI
-- [x] JWT auth (`simplejwt`) — register/login/refresh; username-only
-- [x] Remove product dependence on email verification for API users
+- [x] Architecture, structure, security, messaging, and data-model docs
+- [x] ADRs 0001–0008 (0008 replaces the Django backend with NestJS, DDD, and layers)
+- [x] Identity module: `User` entity, register, login, refresh, logout
+- [x] PostgreSQL migration for `users` and `refresh_tokens`
+- [x] Username-only JWT (access 15m, refresh 7d, rotation, revocation)
 - [x] Scaffold `client/` (Next.js + shadcn + TanStack Query)
 - [x] Root `README.md` linking to `docs/`
-- [x] CI: `server` pytest + client lint/build
+- [x] CI: server unit + e2e tests, client lint/build
+- [ ] Chat module (rooms, membership, messages)
+- [ ] WebSocket gateway and Redis
 
 ### Exit criteria
 
-- Local dev: API health, WS auth handshake, one integration test for send message
-- Client can login and load an empty inbox against the local API (after the API slice)
+- Local dev: `GET /api/health/` and register/login against Postgres
+- Client can still call the same auth paths (integration code not rewritten in the NestJS move)
 
 ## Milestone 1 — Core chat
 
+- Chat module with the same four layers as identity
 - DM creation by username
 - Group create + invite members
 - WebSocket `message.send` / `message.new` / `message.ack`
 - REST history with cursor pagination
 - Basic rate limits
-- Tests: membership isolation, idempotent client_id
+- Tests: membership isolation, idempotent `client_id`
 
 ## Milestone 2 — Reliability and polish
 
 - Reconnect + gap sync documented in client
 - Connection status UI
 - Message length and room limits enforced
-- Production compose: ASGI + Next standalone behind proxy
+- Production compose: NestJS + Next.js behind a TLS proxy
 - Security pass: CORS, CSP, JWT rotation, no message logging
 
 ## Milestone 3 — Optional enhancements (explicit opt-in)
@@ -44,12 +46,3 @@
 - E2E encryption (major ADR)
 - Read receipts / typing (privacy ADR)
 - Full-text search
-
-## Legacy scaffold cleanup (ongoing)
-
-Track removal separately from features:
-
-- [ ] Django template home/about pages from user journey
-- [x] DRF Token auth default → JWT only
-- [ ] allauth email-mandatory signup not used by API
-- [x] Replace `config/websocket.py` stub with Channels router

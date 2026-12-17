@@ -7,19 +7,19 @@ Panah is a chat product in a **privacy-sensitive** space. Security and authoriza
 | Topic | Decision |
 | --- | --- |
 | **Authentication** | Username + password only (no email, no phone, no social login for product) |
-| **Token model** | **JWT** via `djangorestframework-simplejwt` |
+| **Token model** | **JWT** signed in the NestJS identity module ([ADR 0008](adr/0008-nestjs-ddd.md)) |
 | **Access token** | **15 minutes**; sent as `Authorization: Bearer`; memory only ([ADR 0004](adr/0004-browser-token-storage.md)) |
-| **Refresh token** | **7 days**; rotated on every use; blacklisted on logout |
-| **Password storage** | Django default **Argon2** (`argon2-cffi` in project) |
-| **Authorization** | **Room membership**; default deny on all chat resources |
-| **MFA** | Not in MVP; django-allauth MFA present in scaffold — disable for API-only path or remove later |
-| **Admin** | Django admin for staff; separate from chat JWT (session or staff-only policy) |
+| **Refresh token** | **7 days**; rotated on every use; revoked on logout (`refresh_tokens.revoked_at`) |
+| **Password storage** | **Argon2id** |
+| **Authorization** | **Room membership** once chat exists; default deny on all chat resources |
+| **MFA** | Not in MVP |
+| **Admin** | No staff UI in this slice |
 
 ### Registration and login rules
 
 - Usernames: `^[a-z0-9_]{3,32}$`, stored lowercase, unique ([ADR 0006](adr/0006-identity-and-retention.md)).
-- Passwords: Django validators (length, common password, similarity) and Argon2.
-- No email verification. Product registration does not use django-allauth.
+- Passwords: length 8–128, not entirely numeric, not a common password, not similar to the username, Argon2id.
+- No email verification. Registration collects username and password only.
 - Login failure text is always “Invalid credentials”.
 
 ### JWT claims (minimal)
@@ -27,7 +27,8 @@ Panah is a chat product in a **privacy-sensitive** space. Security and authoriza
 Include only what the client needs:
 
 - `user_id`
-- `exp`, `iat`, `jti` (blacklist is on)
+- `exp`, `iat`, `jti`
+- `token_use`: `access` or `refresh` (the two tokens are not interchangeable)
 
 Do **not** embed roles in JWT for chat; load membership from DB per request/consumer.
 
@@ -71,7 +72,7 @@ Preferred transport: **WSS** behind TLS-terminated proxy.
 | SQL | ORM only |
 | Rate limit | Login, register, `message.send` |
 | Errors | Generic to client; detailed in server logs without content |
-| Dependencies | Pin in `pyproject.toml` / `package-lock.json`; review JWT and Channels updates |
+| Dependencies | Pin in `server/package.json` and `client/package-lock.json`; review JWT updates |
 
 ## Privacy (minimal tracking)
 

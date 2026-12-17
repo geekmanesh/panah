@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — December 2026
+Accepted for the product rule — December 2026. The `djangorestframework-simplejwt` implementation is superseded by [ADR 0008](0008-nestjs-ddd.md). Username + password and access/refresh JWTs remain the decision.
 
 ## Context
 
@@ -12,7 +12,9 @@ The cookiecutter backend currently uses django-allauth with mandatory email veri
 
 ## Decision
 
-- Product authentication uses **`djangorestframework-simplejwt`**:
+The library named below is historical. The current signer is the NestJS identity module in [ADR 0008](0008-nestjs-ddd.md). The token rules still apply.
+
+- Product authentication uses a short-lived access JWT and a refresh JWT:
   - Short-lived **access** JWT for API and WebSocket handshake
   - **Refresh** JWT with rotation (and blacklist on logout when enabled)
 - Registration and login APIs accept **username + password** only.

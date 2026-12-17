@@ -1,65 +1,52 @@
 # Getting started
 
-Panah is a **monorepo**: a Django modular monolith in `server/`, and a Next.js client in `client/`. Current work is the API ([ADR 0007](adr/0007-modular-monolith.md)). This page focuses on `server/`.
+Panah is a **monorepo**: a NestJS modular monolith in `server/`, and a Next.js client in `client/`. The API slice that exists today is identity: register, login, refresh, logout, and the `User` entity ([ADR 0008](adr/0008-nestjs-ddd.md)).
 
 ## Prerequisites
 
-- **Python 3.14** (see `server/.python-version`)
-- **[uv](https://docs.astral.sh/uv/)** for Python deps
-- **Docker** + Compose for Postgres/Redis (cookiecutter layout)
-- **Node.js 20+** when working on `client/`
+- **Node.js 22+**
+- **Docker** + Compose for PostgreSQL
+- **Node.js 20+** is enough for `client/` when you work on the UI
 
 ## Backend (`server/`)
 
-### Install and run with Docker (recommended)
-
-From `server/`:
+### Database
 
 ```bash
 cd server
-# Copy/env: see cookiecutter .envs under .envs/.local/
-docker compose -f docker-compose.local.yml up
+docker compose up -d
 ```
 
-Adjust compose file name if your tree uses a different convention (`local.yml`, etc.).
+Postgres listens on `localhost:5432` with user `panah`, password `panah`, database `panah`.
 
-### Install and run on host
+### Install and run
 
 ```bash
 cd server
-uv sync
-uv run python manage.py migrate
-uv run python manage.py runserver
+cp .env.example .env
+npm install
+npm run start:dev
 ```
 
-For **WebSockets + Channels** (target state), use ASGI:
-
-```bash
-uv run uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --reload
-```
-
-Ensure Redis is running and `CHANNEL_LAYERS` is configured (see [architecture.md](architecture.md)).
+The API listens on port **8000**. On startup, TypeORM runs the identity migration (`users`, `refresh_tokens`). `synchronize` is off.
 
 ### Tests
 
 ```bash
 cd server
-uv run pytest
-uv run mypy apps
+npm test
+npm run test:e2e
 ```
 
-### Create a superuser
+End-to-end tests need the Postgres from `docker compose`.
 
-```bash
-cd server
-uv run python manage.py createsuperuser
-```
+### Auth endpoints
 
-Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return a JWT pair. Refresh is **`POST /api/auth/refresh/`**. The Next.js app stores the refresh token in an httpOnly cookie.
+Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return `username`, `access`, and `refresh`. Refresh is **`POST /api/auth/refresh/`** with `{ "refresh" }` and rotates the refresh token. Logout is **`POST /api/auth/logout/`** with `Authorization: Bearer <access>` and `{ "refresh" }`. Health is **`GET /api/health/`**.
+
+The Next.js app still proxies these paths. Its server env var is still `DJANGO_API_URL`. That name was left so the client integration did not change. Point it at this API (`http://localhost:8000`).
 
 ## Client (`client/`)
-
-The Next.js app is already in `client/`. Product screens wait on the API. To run the shell:
 
 ```bash
 cd client
@@ -67,21 +54,15 @@ npm install
 npm run dev
 ```
 
-Set in `client/.env.local`:
+`client/.env.local` still uses the existing variable names:
 
 ```
+DJANGO_API_URL=http://localhost:8000
 NEXT_PUBLIC_API_URL=http://localhost:8000
 NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws/chat/
 ```
 
-See [client.md](client.md).
-
-## API exploration
-
-With the server running and schema enabled:
-
-- OpenAPI schema: `/api/schema/`
-- Swagger UI (dev/admin): `/api/docs/`
+WebSocket chat is not implemented on the server yet. See [client.md](client.md).
 
 ## Documentation map
 

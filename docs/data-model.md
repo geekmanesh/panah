@@ -1,6 +1,6 @@
 # Data model
 
-Logical schema for chat. Physical tables live in Django migrations under `apps.chat` and `apps.users`.
+Logical schema. The identity tables exist in PostgreSQL via the NestJS migration `InitIdentity1734450000000`. Room and message tables are the chat target and are **not created yet**.
 
 ## Entity relationship
 
@@ -16,8 +16,7 @@ erDiagram
     string username UK
     string password_hash
     bool is_active
-    bool is_staff
-    datetime date_joined
+    datetime created_at
   }
 
   Room {
@@ -48,18 +47,19 @@ erDiagram
   }
 ```
 
-## `User` (`apps.users`)
+## `User` (table `users`)
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `id` | integer | Existing `AbstractUser` primary key. Not used in public URLs |
-| `username` | varchar, unique | `^[a-z0-9_]{3,32}$`, stored lowercase. This is the public identifier |
-| `password` | hashed | Django Argon2 |
-| `is_active` | bool | Soft-disable account |
-| `is_staff` | bool | Django admin only |
-| `date_joined` | datetime | Account creation |
+| `id` | integer identity | Not used in public URLs |
+| `username` | varchar(32), unique | `^[a-z0-9_]{3,32}$`, stored lowercase. Public identifier |
+| `password_hash` | text | Argon2id |
+| `is_active` | bool | Soft-disable account. Login fails while false |
+| `created_at` | timestamptz | Account creation |
 
-**Not collected by the API**: `email`, `phone`, display name. The scaffold `name` column may exist; registration leaves it blank. Do not require it.
+**Not collected**: email, phone, display name.
+
+Refresh tokens live in `refresh_tokens`: `jti` (uuid), `user_id`, `expires_at`, `revoked_at`. A refresh JWT is usable only while `revoked_at` is null and `expires_at` is in the future. Rotation revokes the presented `jti` before issuing a new one.
 
 ## `Room`
 
