@@ -4,6 +4,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { GetActiveUser } from "../identity/application/get-active-user";
 import { IdentityModule } from "../identity/identity.module";
 import { AddMember } from "./application/add-member";
+import { ChatRealtime } from "./application/chat-realtime";
 import { CreateDirectRoom } from "./application/create-direct-room";
 import { CreateGroupRoom } from "./application/create-group-room";
 import { ListMessages } from "./application/list-messages";
@@ -14,6 +15,7 @@ import { SendRateLimiter } from "./application/send-rate-limiter";
 import { MessageRepository } from "./domain/message.repository";
 import { MessageSendStore } from "./domain/message-send.store";
 import { RoomRepository } from "./domain/room.repository";
+import { MemoryChatRealtime } from "./infrastructure/memory-chat-realtime";
 import { MemorySendRateLimiter } from "./infrastructure/memory-send-rate-limiter";
 import { MessageRecord } from "./infrastructure/persistence/message.record";
 import { RoomMemberRecord } from "./infrastructure/persistence/room-member.record";
@@ -22,6 +24,7 @@ import { TypeormMessageRepository } from "./infrastructure/persistence/typeorm-m
 import { TypeormMessageSendStore } from "./infrastructure/persistence/typeorm-message-send.store";
 import { TypeormRoomRepository } from "./infrastructure/persistence/typeorm-room.repository";
 import { ChatHttpErrorMapper } from "./presentation/chat-error.mapper";
+import { ChatGateway } from "./presentation/chat.gateway";
 import { MessagesController } from "./presentation/messages.controller";
 import { RoomsController } from "./presentation/rooms.controller";
 
@@ -33,6 +36,12 @@ import { RoomsController } from "./presentation/rooms.controller";
     { provide: MessageRepository, useClass: TypeormMessageRepository },
     { provide: MessageSendStore, useClass: TypeormMessageSendStore },
     { provide: SendRateLimiter, useClass: MemorySendRateLimiter },
+    {
+      provide: ChatRealtime,
+      useFactory: (rooms: RoomRepository) => new MemoryChatRealtime(rooms),
+      inject: [RoomRepository],
+    },
+    ChatGateway,
     ChatHttpErrorMapper,
     {
       provide: CreateDirectRoom,

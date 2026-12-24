@@ -11,6 +11,7 @@ import { DataSource } from "typeorm";
 import { AppModule } from "../src/app.module";
 import { APP_CONFIG, AppConfig } from "../src/config/configuration";
 import { AUTH_RATE_LIMITER, AuthRateLimiter } from "../src/shared/http/auth-rate-limiter";
+import { configureRealtime } from "../src/chat/presentation/configure-realtime";
 import { configureApp } from "../src/shared/http/configure-app";
 
 process.env.JWT_SECRET ??= "test-secret-test-secret-test-secret-32";
@@ -32,6 +33,7 @@ describe("chat HTTP", () => {
     }).compile();
     app = moduleRef.createNestApplication({ bodyParser: false });
     configureApp(app, app.get<AppConfig>(APP_CONFIG));
+    configureRealtime(app);
     await app.init();
   });
 

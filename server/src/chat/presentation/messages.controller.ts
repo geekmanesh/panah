@@ -8,6 +8,7 @@ import {
   AuthenticatedRequest,
   JwtAuthGuard,
 } from "../../identity/presentation/jwt-auth.guard";
+import { ChatRealtime } from "../application/chat-realtime";
 import { ListMessages } from "../application/list-messages";
 import { SendMessage } from "../application/send-message";
 
@@ -52,6 +53,7 @@ export class MessagesController {
   constructor(
     private readonly listMessages: ListMessages,
     private readonly sendMessage: SendMessage,
+    private readonly realtime: ChatRealtime,
   ) {}
 
   @Get()
@@ -87,6 +89,9 @@ export class MessagesController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const sent = await this.sendMessage.execute(userId, roomId, body.client_id, body.body);
+    if (!sent.duplicate) {
+      await this.realtime.publishNew(sent);
+    }
     response.status(sent.duplicate ? 200 : 201);
     return {
       id: sent.id,
