@@ -45,6 +45,9 @@ jobs:
       - name: Typecheck
         working-directory: server
         run: npm run typecheck
+      - name: Build
+        working-directory: server
+        run: npm run build
       - name: HTTP tests
         working-directory: server
         run: npm run test:e2e

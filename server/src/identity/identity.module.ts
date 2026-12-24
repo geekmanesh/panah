@@ -18,15 +18,20 @@ import { TypeormRefreshTokenStore } from "./infrastructure/persistence/typeorm-r
 import { TypeormUserRepository } from "./infrastructure/persistence/typeorm-user.repository";
 import { UserRecord } from "./infrastructure/persistence/user.record";
 import { AuthController } from "./presentation/auth.controller";
+import { IdentityHttpErrorMapper } from "./presentation/identity-error.filter";
+import { JwtAuthGuard } from "./presentation/jwt-auth.guard";
+import { UsersController } from "./presentation/users.controller";
 
 @Module({
   imports: [TypeOrmModule.forFeature([UserRecord, RefreshTokenRecord])],
-  controllers: [AuthController],
+  controllers: [AuthController, UsersController],
   providers: [
     { provide: UserRepository, useClass: TypeormUserRepository },
     { provide: RefreshTokenStore, useClass: TypeormRefreshTokenStore },
     { provide: PasswordHasher, useClass: Argon2PasswordHasher },
     { provide: JwtTokenCodec, useClass: JsonWebTokenCodec },
+    JwtAuthGuard,
+    IdentityHttpErrorMapper,
     {
       provide: IssueSession,
       useFactory: (tokens: JwtTokenCodec, refreshTokens: RefreshTokenStore) =>
@@ -41,8 +46,10 @@ import { AuthController } from "./presentation/auth.controller";
     },
     {
       provide: LoginUser,
-      useFactory: (users: UserRepository, passwords: PasswordHasher, sessions: IssueSession) =>
-        new LoginUser(users, passwords, sessions),
+      useFactory: async (users: UserRepository, passwords: PasswordHasher, sessions: IssueSession) => {
+        const dummyPasswordHash = await passwords.hash("dummy-password-not-used-for-login");
+        return new LoginUser(users, passwords, sessions, dummyPasswordHash);
+      },
       inject: [UserRepository, PasswordHasher, IssueSession],
     },
     {
@@ -51,9 +58,8 @@ import { AuthController } from "./presentation/auth.controller";
         tokens: JwtTokenCodec,
         refreshTokens: RefreshTokenStore,
         users: UserRepository,
-        sessions: IssueSession,
-      ) => new RefreshSession(tokens, refreshTokens, users, sessions),
-      inject: [JwtTokenCodec, RefreshTokenStore, UserRepository, IssueSession],
+      ) => new RefreshSession(tokens, refreshTokens, users),
+      inject: [JwtTokenCodec, RefreshTokenStore, UserRepository],
     },
     {
       provide: LogoutSession,
@@ -67,6 +73,6 @@ import { AuthController } from "./presentation/auth.controller";
       inject: [UserRepository],
     },
   ],
-  exports: [GetActiveUser],
+  exports: [GetActiveUser, IdentityHttpErrorMapper],
 })
 export class IdentityModule {}

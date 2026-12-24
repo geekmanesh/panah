@@ -18,6 +18,7 @@ export class JsonWebTokenCodec extends JwtTokenCodec {
 
   signAccess(userId: number): string {
     return sign({ user_id: userId, token_use: "access" }, this.config.jwtSecret, {
+      algorithm: "HS256",
       expiresIn: this.config.accessTtlSeconds,
       jwtid: randomUUID(),
     });
@@ -27,6 +28,7 @@ export class JsonWebTokenCodec extends JwtTokenCodec {
     const jti = randomUUID();
     const expiresAt = new Date(Date.now() + this.config.refreshTtlSeconds * 1000);
     const token = sign({ user_id: userId, token_use: "refresh" }, this.config.jwtSecret, {
+      algorithm: "HS256",
       expiresIn: this.config.refreshTtlSeconds,
       jwtid: jti,
     });
@@ -48,7 +50,7 @@ export class JsonWebTokenCodec extends JwtTokenCodec {
 
   private read(token: string, tokenUse: "access" | "refresh"): { userId: number; jti: string | null } | null {
     try {
-      const payload = verify(token, this.config.jwtSecret);
+      const payload = verify(token, this.config.jwtSecret, { algorithms: ["HS256"] });
       if (!isRecord(payload)) {
         return null;
       }

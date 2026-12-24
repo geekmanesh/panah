@@ -13,19 +13,15 @@ export class LoginUser {
     private readonly users: UserRepository,
     private readonly passwords: PasswordHasher,
     private readonly sessions: IssueSession,
+    private readonly dummyPasswordHash: string,
   ) {}
 
   async execute(rawUsername: string, password: string): Promise<LoggedInSession> {
     const username = Username.parse(rawUsername);
-    if (!username) {
-      throw new InvalidCredentialsError();
-    }
-    const user = await this.users.findByUsername(username);
-    if (!user || !user.isActive || user.id === null) {
-      throw new InvalidCredentialsError();
-    }
-    const matches = await this.passwords.verify(user.passwordHash, password);
-    if (!matches) {
+    const user = username ? await this.users.findByUsername(username) : null;
+    const passwordHash = user?.passwordHash ?? this.dummyPasswordHash;
+    const matches = await this.passwords.verify(passwordHash, password);
+    if (!username || !user || !user.isActive || user.id === null || !matches) {
       throw new InvalidCredentialsError();
     }
     const session = await this.sessions.execute(user.id);

@@ -5,10 +5,14 @@ import { config as loadEnv } from "dotenv";
 import { AppConfigModule } from "./config/config.module";
 import { readConfig } from "./config/configuration";
 import { HealthModule } from "./health/health.module";
+import { IdentityHttpErrorMapper } from "./identity/presentation/identity-error.filter";
 import { IdentityModule } from "./identity/identity.module";
+import { AddRefreshRevokeReason1734450000001 } from "./identity/infrastructure/persistence/add-refresh-revoke-reason.migration";
+import { HardenIdentitySchema1734450000002 } from "./identity/infrastructure/persistence/harden-identity-schema.migration";
 import { InitIdentity1734450000000 } from "./identity/infrastructure/persistence/init-identity.migration";
-import { RefreshTokenRecord } from "./identity/infrastructure/persistence/refresh-token.record";
-import { UserRecord } from "./identity/infrastructure/persistence/user.record";
+import { AUTH_RATE_LIMITER, AuthRateLimiter } from "./shared/http/auth-rate-limiter";
+import { HTTP_ERROR_MAPPERS } from "./shared/http/http-error.mapper";
+import { HttpErrorFilter } from "./shared/http/http-exception.filter";
 
 loadEnv();
 
@@ -25,16 +29,36 @@ loadEnv();
           username: config.database.user,
           password: config.database.password,
           database: config.database.name,
-          entities: [UserRecord, RefreshTokenRecord],
-          migrations: [InitIdentity1734450000000],
-          migrationsRun: true,
+          autoLoadEntities: true,
+          migrations: [
+            InitIdentity1734450000000,
+            AddRefreshRevokeReason1734450000001,
+            HardenIdentitySchema1734450000002,
+          ],
+          migrationsRun: config.migrationsRun,
           synchronize: false,
           logging: false,
+          poolSize: config.database.poolSize,
+          connectTimeoutMS: config.database.connectionTimeoutMs,
+          extra: {
+            idleTimeoutMillis: 30_000,
+            statement_timeout: config.database.statementTimeoutMs,
+          },
         };
       },
     }),
     IdentityModule,
     HealthModule,
   ],
+  providers: [
+    { provide: AUTH_RATE_LIMITER, useFactory: () => new AuthRateLimiter() },
+    {
+      provide: HTTP_ERROR_MAPPERS,
+      useFactory: (identity: IdentityHttpErrorMapper) => [identity],
+      inject: [IdentityHttpErrorMapper],
+    },
+    HttpErrorFilter,
+  ],
+  exports: [AUTH_RATE_LIMITER],
 })
 export class AppModule {}

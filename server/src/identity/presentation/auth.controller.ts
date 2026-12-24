@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Post, UseGuards } from "@nestjs/common";
 import { createParamDecorator, ExecutionContext } from "@nestjs/common";
-import { IsNotEmpty, IsString } from "class-validator";
+import { IsNotEmpty, IsString, MaxLength } from "class-validator";
 
 import { LoginUser } from "../application/login-user";
 import { LogoutSession } from "../application/logout-session";
@@ -11,16 +11,19 @@ import { AuthenticatedRequest, JwtAuthGuard } from "./jwt-auth.guard";
 class CredentialsDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(32)
   username: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(128)
   password: string;
 }
 
 class RefreshDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(4096)
   refresh: string;
 }
 

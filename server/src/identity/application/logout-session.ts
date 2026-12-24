@@ -13,7 +13,7 @@ export class LogoutSession {
     if (!claims || claims.userId !== userId) {
       throw new InvalidCredentialsError();
     }
-    const revoked = await this.refreshTokens.revoke(claims.jti, new Date());
+    const revoked = await this.refreshTokens.revoke(claims.jti, new Date(), "logout");
     if (!revoked) {
       throw new InvalidCredentialsError();
     }
