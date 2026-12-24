@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { djangoApiUrl, REFRESH_COOKIE, refreshCookieOptions } from "@/lib/auth/django";
+import { readUpstreamJson, rejectCrossOrigin } from "@/lib/auth/proxy";
 
 type RefreshResult =
   | { ok: true; access: string; refresh?: string }
@@ -10,19 +11,31 @@ type RefreshResult =
 const inflight = new Map<string, Promise<RefreshResult>>();
 
 async function rotate(refresh: string): Promise<RefreshResult> {
-  const upstream = await fetch(`${djangoApiUrl()}/api/auth/refresh/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh }),
-  });
-  const data = (await upstream.json()) as { access?: string; refresh?: string };
-  if (!upstream.ok || !data.access) {
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${djangoApiUrl()}/api/auth/refresh/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh }),
+      cache: "no-store",
+    });
+  } catch {
     return { ok: false };
   }
-  return { ok: true, access: data.access, refresh: data.refresh };
+  const data = await readUpstreamJson(upstream);
+  const access = typeof data.access === "string" ? data.access : null;
+  const nextRefresh = typeof data.refresh === "string" ? data.refresh : undefined;
+  if (!upstream.ok || !access) {
+    return { ok: false };
+  }
+  return { ok: true, access, refresh: nextRefresh };
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  const blocked = rejectCrossOrigin(request);
+  if (blocked) {
+    return blocked;
+  }
   const jar = await cookies();
   const refresh = jar.get(REFRESH_COOKIE)?.value;
   if (!refresh) {
@@ -45,5 +58,6 @@ export async function POST() {
   if (result.refresh) {
     response.cookies.set(REFRESH_COOKIE, result.refresh, refreshCookieOptions());
   }
+  response.headers.set("Cache-Control", "no-store");
   return response;
 }

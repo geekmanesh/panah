@@ -108,7 +108,7 @@ See [ADR 0009](adr/0009-encryption-and-threat-model.md) for who can read which a
 | Secrets | `JWT_SECRET`, DB passwords — env only |
 | CORS | Allow only the client origin (`http://localhost:3000` dev) |
 | CSRF | Refresh cookie is `SameSite=Lax`; browser refresh goes through the Next.js Route Handler |
-| Headers | API sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`. CSP belongs on Next.js; HSTS belongs on the TLS proxy |
+| Headers | API sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`. Next.js sends CSP, frame denial, `nosniff`, `Referrer-Policy`, and `Permissions-Policy`. HSTS belongs on the TLS proxy |
 | Body size | JSON bodies limited to 16 KiB |
 | SQL | ORM only |
 | Rate limit | Login 20 / 15 min / IP; register 10 / hour / IP; chat send 60 / user / minute |

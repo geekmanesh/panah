@@ -23,7 +23,7 @@ Canonical design: [`docs/architecture.md`](docs/architecture.md) and [`docs/proj
 | `server/src/chat/` | Chat rooms, membership, messages, REST, and `/ws/chat/` |
 | `server/src/health/` | Public health check; succeeds only when PostgreSQL answers |
 | `server/src/app.module.ts` | Composition root |
-| `client/` | Next.js client per `docs/client.md`. Auth proxies are unchanged |
+| `client/` | Next.js client per `docs/client.md`. Auth proxy paths and `DJANGO_API_URL` stay the same |
 | `docker-compose.yml` | Local Postgres, API, client, and the `test` profile |
 | `docs/` | Product and engineering truth |
 
