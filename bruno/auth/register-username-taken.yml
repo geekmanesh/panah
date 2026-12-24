@@ -1,0 +1,35 @@
+info:
+  name: Register username taken
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/register/"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "username": "{{username}}",
+        "password": "{{password}}"
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("rejects a taken username", function () {
+          expect(res.status).to.equal(400);
+          expect(res.body.username[0]).to.equal("Username is not available.");
+        });
+
+docs:
+  type: text/markdown
+  content: |-
+    Run **Register** first so `username` is an account that already exists.
+
+settings:
+  encodeUrl: true

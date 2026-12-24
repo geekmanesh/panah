@@ -1,0 +1,43 @@
+info:
+  name: Login
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/login/"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "username": "{{username}}",
+        "password": "{{password}}"
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200) {
+          bru.setEnvVar("access", res.body.access);
+          bru.setEnvVar("refresh", res.body.refresh);
+        }
+    - type: tests
+      code: |-
+        test("logs in the registered user", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.username).to.equal(bru.getEnvVar("username"));
+          expect(res.body.access).to.be.a("string");
+          expect(res.body.refresh).to.be.a("string");
+        });
+
+docs:
+  type: text/markdown
+  content: |-
+    Run **Register** first so `username` matches the account that was just created.
+
+settings:
+  encodeUrl: true

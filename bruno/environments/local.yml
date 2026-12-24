@@ -1,0 +1,12 @@
+name: local
+variables:
+  - name: baseUrl
+    value: http://localhost:8000
+  - name: username
+    value: user-my1p2rfq
+  - name: password
+    value: Sup3r-secret-pass
+  - name: access
+    value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjozLCJ0b2tlbl91c2UiOiJhY2Nlc3MiLCJpYXQiOjE3OTgxMjQ3OTUsImV4cCI6MTc5ODEyNTY5NSwianRpIjoiNDA2M2UzYjUtZmE5Zi00ZGRkLTg1ZDQtNTc2YWVjMjI0Y2QwIn0.ez9Ze1upeiT2QRad02X_5AYtcOAeeoFR2SJfKqOmksE
+  - name: refresh
+    value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjozLCJ0b2tlbl91c2UiOiJyZWZyZXNoIiwiaWF0IjoxNzk4MTI0Nzk1LCJleHAiOjE3OTg3Mjk1OTUsImp0aSI6Ijg1NmFhYmU2LWZiYjgtNGQwZC05MmY3LTExNjQ0ZmVjMjU4NyJ9.Ev-4_v9q2QO6IlXqKMjhMrIwEaLjxGa4Ag132J0xzSE

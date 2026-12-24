@@ -1,0 +1,11 @@
+opencollection: 1.0.0
+
+info:
+  name: Panah
+docs:
+  type: text/markdown
+  content: |-
+    Local API collection for Panah identity.
+
+    Start the NestJS server on port 8000, select the **local** environment, then run **Register**.
+    Usernames are 3-32 characters: `a-z`, `0-9`, and hyphen. Registration takes username and password only.

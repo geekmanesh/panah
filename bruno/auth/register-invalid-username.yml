@@ -1,0 +1,30 @@
+info:
+  name: Register invalid username
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/register/"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "username": "alice_1",
+        "password": "{{password}}"
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("rejects underscore usernames", function () {
+          expect(res.status).to.equal(400);
+          expect(res.body.username[0]).to.match(/3-32/);
+        });
+
+settings:
+  encodeUrl: true
