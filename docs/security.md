@@ -2,7 +2,7 @@
 
 Panah is a chat product in a **privacy-sensitive** space. Security and authorization are part of the feature set, not an afterthought.
 
-This document describes **implemented** identity controls and chat authorization in the application layer. Chat REST and WebSocket adapters are not built yet.
+This document describes **implemented** identity controls and chat REST authorization. The WebSocket adapter is not built yet.
 
 ## Identity and access (decided)
 
@@ -152,7 +152,7 @@ Human review before merge when changing:
 - Rate limits are in-memory and single-process.
 - Access tokens are not denylisted; deactivation is the immediate kill switch.
 - Health checks prove database connectivity with `SELECT 1`. They do not expose database errors.
-- Chat membership checks exist in application use cases. REST and WebSocket adapters do not expose them yet.
+- Chat REST enforces room membership. The WebSocket gateway is not built yet.
 
 ## References
 

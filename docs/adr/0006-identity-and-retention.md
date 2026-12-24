@@ -41,4 +41,4 @@ Accepted — December 2026
 
 - **Positive**: Integer user ids and username rules stay stable across the NestJS identity table.
 - **Negative**: Integer user ids exist in the database. Do not put them in logs or public URLs; use username and room/message UUIDs.
-- **Follow-up**: Chat tables are not created yet. Add them in the chat module without changing the user primary key. Identity tables enforce the username pattern and refresh-token revoke reasons in PostgreSQL.
+- **Follow-up**: Chat tables live in the chat module and keep the integer user primary key. Identity tables enforce the username pattern and refresh-token revoke reasons in PostgreSQL.

@@ -20,13 +20,13 @@ Canonical design: [`docs/architecture.md`](docs/architecture.md) and [`docs/proj
 | Path | Purpose |
 | --- | --- |
 | `server/src/identity/` | Identity module. Other modules call `GetActiveUser`, not TypeORM records. Public session read is `GET /api/users/me/` |
-| `server/src/chat/` | Chat domain and application. REST, persistence, and WebSocket are not mounted yet |
+| `server/src/chat/` | Chat rooms, membership, messages, and REST. WebSocket is not built yet |
 | `server/src/health/` | Public health check; succeeds only when PostgreSQL answers |
 | `server/src/app.module.ts` | Composition root |
 | `client/` | Next.js client per `docs/client.md`. Auth proxies are unchanged |
 | `docs/` | Product and engineering truth |
 
-Chat domain and application exist. Do not add chat inside the identity module. Do not mount chat HTTP until persistence lands.
+Chat REST is mounted. Do not add chat inside the identity module. Every chat read and write still requires room membership.
 
 ## Security-first rules
 

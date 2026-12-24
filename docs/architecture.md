@@ -33,7 +33,7 @@ flowchart TB
 ```
 
 - **Next.js** is the only user-facing UI (App Router).
-- **REST today** is signup, login, refresh, logout, current user, and health. Health returns `{ "status": "ok" }` only after `SELECT 1` succeeds.
+- **REST today** is identity, health, rooms, membership, message send, and history. Health returns `{ "status": "ok" }` only after `SELECT 1` succeeds.
 - **WebSockets** are the planned path for message fan-out ([ADR 0005](adr/0005-realtime-session.md)). The gateway is not built. Redis joins the diagram when chat lands.
 
 ## Stack (decided)
@@ -71,13 +71,13 @@ Modules do not import each other’s ORM records. A later chat module resolves a
 
 ### 2. Chat (`src/chat/`)
 
-Domain and application are implemented. Persistence, REST, and the WebSocket gateway are not mounted yet.
+Domain, application, PostgreSQL persistence, and REST are implemented. The WebSocket gateway is not built yet.
 
 | Piece | Responsibility |
 | --- | --- |
 | Domain | `Room`, membership, `Message`, body/title/id rules |
 | Application | Create DM or group, add/remove members, send, list rooms, page history |
-| Presentation | REST history and a WebSocket gateway — not built |
+| Presentation | REST rooms, membership, send, and history. WebSocket gateway — not built |
 | Authorization | Room membership on every read and write; missing rooms and non-members share one denial |
 
 Send is idempotent on `(sender, client_id)`. Ordering uses a per-room `sequence`. A successful send means the message was accepted by the use case; it does not mean a recipient received it. Read receipts are out of the MVP ([ADR 0005](adr/0005-realtime-session.md)).

@@ -1,6 +1,6 @@
 # Messaging
 
-How live and historical messages will flow between **Next.js**, the **NestJS REST API**, and a **NestJS WebSocket gateway**. Chat domain and application use cases exist. The gateway and chat REST routes are not implemented yet. Paths below stay the target.
+How live and historical messages will flow between **Next.js**, the **NestJS REST API**, and a **NestJS WebSocket gateway**. Chat REST routes for rooms, membership, send, and history are implemented. The WebSocket gateway is not implemented yet. Paths below are the live REST contract and the planned socket contract.
 
 ## Channels
 

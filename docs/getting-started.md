@@ -1,6 +1,6 @@
 # Getting started
 
-Panah is a **monorepo**: a NestJS modular monolith in `server/`, and a Next.js client in `client/`. The HTTP API slice that exists today is identity: register, login, refresh, logout, current user, and health ([ADR 0008](adr/0008-nestjs-ddd.md)). Chat domain and application use cases are in `server/src/chat/` and are not exposed over HTTP yet.
+Panah is a **monorepo**: a NestJS modular monolith in `server/`, and a Next.js client in `client/`. The HTTP API today is identity plus chat REST: rooms, membership, message send, and history ([ADR 0008](adr/0008-nestjs-ddd.md)). The WebSocket gateway is not built yet.
 
 ## Prerequisites
 
@@ -42,7 +42,7 @@ End-to-end tests need the Postgres from `docker compose`.
 
 ### Auth endpoints
 
-Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return `username`, `access`, and `refresh`. Refresh is **`POST /api/auth/refresh/`** with `{ "refresh" }` and rotates the refresh token. Logout is **`POST /api/auth/logout/`** with `Authorization: Bearer <access>` and `{ "refresh" }`. The current user is **`GET /api/users/me/`** with `Authorization: Bearer <access>` and returns `{ "username" }`. Health is **`GET /api/health/`** and checks the database.
+Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return `username`, `access`, and `refresh`. Refresh is **`POST /api/auth/refresh/`** with `{ "refresh" }` and rotates the refresh token. Logout is **`POST /api/auth/logout/`** with `Authorization: Bearer <access>` and `{ "refresh" }`. The current user is **`GET /api/users/me/`** with `Authorization: Bearer <access>` and returns `{ "username" }`. Health is **`GET /api/health/`** and checks the database. Chat routes live under **`/api/rooms/`** and require a bearer access token.
 
 A Bruno collection for these routes lives in [`bruno/`](../bruno/). Open that folder in Bruno, select the **local** environment (`http://localhost:8000`), and run **Register**. The request picks a unique username, then **Login** and **Register username taken** reuse it.
 

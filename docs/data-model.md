@@ -1,6 +1,6 @@
 # Data model
 
-Logical schema. The identity tables exist in PostgreSQL via NestJS migrations `InitIdentity1734450000000`, `AddRefreshRevokeReason1734450000001`, and `HardenIdentitySchema1734450000002`. Chat domain objects match the room and message shapes below. Those tables are **not created yet**.
+Logical schema. Identity tables exist via `InitIdentity1734450000000`, `AddRefreshRevokeReason1734450000001`, and `HardenIdentitySchema1734450000002`. Chat tables exist via `InitChat1734450000003`.
 
 ## Entity relationship
 

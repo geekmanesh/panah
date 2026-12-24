@@ -33,7 +33,9 @@ panah/
 │   │   │   └── presentation/     # auth/users controllers, JWT guard, identity errors
 │   │   └── chat/
 │   │       ├── domain/           # Room, Message, ports, errors
-│   │       └── application/      # DM, group, membership, send, history
+│   │       ├── application/      # DM, group, membership, send, history
+│   │       ├── infrastructure/   # TypeORM records, migration, send limiter
+│   │       └── presentation/     # rooms and messages controllers
 │   ├── test/                 # HTTP tests
 │   ├── docker-compose.yml    # Postgres
 │   ├── .env.example
@@ -44,7 +46,7 @@ panah/
     └── src/
 ```
 
-Chat domain and application live in `server/src/chat/`. Infrastructure and presentation are not built yet, and `ChatModule` is not mounted in `app.module.ts`.
+Chat lives in `server/src/chat/` with the same four layers. `ChatModule` is mounted in `app.module.ts`. The WebSocket gateway is not built yet.
 
 ## Layer rules
 
@@ -69,8 +71,15 @@ Other modules call **`GetActiveUser`**, which `IdentityModule` exports. They do 
 | `POST` | `/api/auth/refresh/` | Public (refresh token in body) |
 | `POST` | `/api/auth/logout/` | Bearer access token |
 | `GET` | `/api/users/me/` | Bearer access token |
+| `GET` | `/api/rooms/` | Bearer access token |
+| `POST` | `/api/rooms/direct/` | Bearer access token |
+| `POST` | `/api/rooms/groups/` | Bearer access token |
+| `POST` | `/api/rooms/{id}/members/` | Bearer access token |
+| `DELETE` | `/api/rooms/{id}/members/{username}/` | Bearer access token |
+| `GET` | `/api/rooms/{id}/messages/` | Bearer access token |
+| `POST` | `/api/rooms/{id}/messages/` | Bearer access token |
 
-Trailing slashes are accepted. The client proxies already send them.
+Trailing slashes are accepted. The client proxies already send them. Chat routes require room membership. A missing room and a non-member both return 404.
 
 ## Client tree
 
