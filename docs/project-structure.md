@@ -34,9 +34,9 @@ panah/
 │   │   └── chat/
 │   │       ├── domain/           # Room, Message, ports, errors
 │   │       ├── application/      # DM, group, membership, send, history
-│   │       ├── infrastructure/   # TypeORM records, migration, send limiter
-│   │       └── presentation/     # rooms and messages controllers
-│   ├── test/                 # HTTP tests
+│   │       ├── infrastructure/   # TypeORM records, migration, send limiter, in-process fan-out
+│   │       └── presentation/     # rooms and messages controllers, chat gateway
+│   ├── test/                 # HTTP and WebSocket tests
 │   ├── docker-compose.yml    # Postgres
 │   ├── .env.example
 │   └── package.json
@@ -46,7 +46,7 @@ panah/
     └── src/
 ```
 
-Chat lives in `server/src/chat/` with the same four layers. `ChatModule` is mounted in `app.module.ts`. The WebSocket gateway is not built yet.
+Chat lives in `server/src/chat/` with the same four layers. `ChatModule` is mounted in `app.module.ts`. The WebSocket gateway listens at `/ws/chat/`.
 
 ## Layer rules
 
@@ -81,6 +81,8 @@ Other modules call **`GetActiveUser`**, which `IdentityModule` exports. They do 
 
 Trailing slashes are accepted. The client proxies already send them. Chat routes require room membership. A missing room and a non-member both return 404.
 
+The live socket is `GET /ws/chat/` (upgrade). It is outside the `/api` prefix. Auth is the first JSON frame, not a query token.
+
 ## Client tree
 
 The client layout is described in [client.md](client.md). Do not rename its auth helpers or `DJANGO_API_URL` as part of server work. That variable is the base URL of this API.
@@ -104,7 +106,7 @@ The client layout is described in [client.md](client.md). Do not rename its auth
 | Domain types | `User`, `Username` |
 | ORM records | `UserRecord`, table `users` |
 | API routes | plural nouns (`/api/auth/`, later `/api/rooms/`) |
-| WebSocket events | dot namespace (`message.new`) when the gateway exists |
+| WebSocket events | dot namespace (`message.new`) |
 | React components | PascalCase files in `client/src/components/` |
 
 ## Tests
@@ -112,8 +114,8 @@ The client layout is described in [client.md](client.md). Do not rename its auth
 | Area | Command |
 | --- | --- |
 | Domain and use cases | `npm test` from `server/` |
-| HTTP auth | `npm run test:e2e` from `server/` (needs Postgres) |
+| HTTP and WebSocket | `npm run test:e2e` from `server/` (needs Postgres) |
 | Typecheck | `npm run typecheck` from `server/` |
 | Client | `npm run lint` from `client/` |
 
-Security-sensitive tests first: auth, non-member room access (when chat exists), JWT expiry, refresh reuse.
+Security-sensitive tests first: auth, non-member room access, JWT expiry, refresh reuse, WebSocket auth timeout.

@@ -21,7 +21,7 @@ flowchart TB
   end
 
   subgraph panah [Panah monorepo]
-    API[NestJS HTTP API]
+    API[NestJS API]
   end
 
   subgraph data [Data plane]
@@ -29,26 +29,27 @@ flowchart TB
   end
 
   Web -->|HTTPS JSON| API
+  Web -->|WSS /ws/chat/| API
   API --> PG
 ```
 
 - **Next.js** is the only user-facing UI (App Router).
 - **REST today** is identity, health, rooms, membership, message send, and history. Health returns `{ "status": "ok" }` only after `SELECT 1` succeeds.
-- **WebSockets** are the planned path for message fan-out ([ADR 0005](adr/0005-realtime-session.md)). The gateway is not built. Redis joins the diagram when chat lands.
+- **WebSockets** carry live `message.new` fan-out at `/ws/chat/` ([ADR 0005](adr/0005-realtime-session.md)). One API process fans out in memory. Redis is the multi-instance fan-out path.
 
 ## Stack (decided)
 
 | Layer | Choice | Notes |
 | --- | --- | --- |
 | API | **NestJS** | `server/`. DDD and four layers per module ([ADR 0008](adr/0008-nestjs-ddd.md)) |
-| Real-time | **NestJS WebSocket gateway** + **Redis** | Not in this slice. Contract stays [ADR 0005](adr/0005-realtime-session.md) |
+| Real-time | **NestJS WebSocket gateway** | Live at `/ws/chat/`. In-process fan-out for one instance. Redis remains the multi-instance path in [ADR 0005](adr/0005-realtime-session.md) |
 | AuthN | **Username + password** → **JWT** | Access 15 minutes; refresh 7 days, rotated and revoked on logout |
 | AuthZ | **Room membership** | Required on every chat read/write once chat exists |
 | Primary DB | **PostgreSQL** | TypeORM migrations. `synchronize` off |
 | Client | **Next.js** (App Router) + **TypeScript** | `client/`. Auth proxies unchanged |
 | UI kit | **Tailwind CSS** + **shadcn/ui** | |
 | Client data | **TanStack Query** | REST caching, retries, pagination |
-| Live client | **Native WebSocket** | After the gateway exists |
+| Live client | **Native WebSocket** | Server gateway exists; client `lib/ws` is not built yet |
 | Packaging | **npm** | Pinned versions in `server/package-lock.json` |
 | Local DB | **Docker Compose** | `server/docker-compose.yml` |
 | Server shape | **Modular monolith** | One NestJS process ([ADR 0008](adr/0008-nestjs-ddd.md)) |
@@ -71,13 +72,13 @@ Modules do not import each other’s ORM records. A later chat module resolves a
 
 ### 2. Chat (`src/chat/`)
 
-Domain, application, PostgreSQL persistence, and REST are implemented. The WebSocket gateway is not built yet.
+Domain, application, PostgreSQL persistence, REST, and the WebSocket gateway are implemented.
 
 | Piece | Responsibility |
 | --- | --- |
 | Domain | `Room`, membership, `Message`, body/title/id rules |
 | Application | Create DM or group, add/remove members, send, list rooms, page history |
-| Presentation | REST rooms, membership, send, and history. WebSocket gateway — not built |
+| Presentation | REST rooms, membership, send, and history. WebSocket gateway at `/ws/chat/` |
 | Authorization | Room membership on every read and write; missing rooms and non-members share one denial |
 
 Send is idempotent on `(sender, client_id)`. Ordering uses a per-room `sequence`. A successful send means the message was accepted by the use case; it does not mean a recipient received it. Read receipts are out of the MVP ([ADR 0005](adr/0005-realtime-session.md)).
@@ -106,18 +107,18 @@ sequenceDiagram
 
 1. **Browser ↔ Next.js**: XSS is the main risk. Access JWT stays in memory. Refresh JWT is an `httpOnly` cookie set by a Next.js Route Handler ([ADR 0004](adr/0004-browser-token-storage.md)). Never use `localStorage` for tokens.
 2. **Next.js ↔ API**: HTTPS only in production; CORS restricted to the client origin.
-3. **WebSocket** (when built): same user identity, room authorization on subscribe and on each send.
+3. **WebSocket**: same user identity; room membership is checked on each send and on each `message.new` delivery.
 4. **Logs**: no message body, no JWT, no passwords.
 
 ## Data and privacy posture
 
 - **Stored now**: username, password hash, refresh-token ids, expiry, and revoke reason, timestamps.
 - **Encryption**: TLS in production; no application-level encryption at rest; **not** end-to-end encrypted ([ADR 0009](adr/0009-encryption-and-threat-model.md)).
-- **Stored when chat exists**: room metadata, message text, membership.
+- **Stored now for chat**: room metadata, message text, membership.
 - **Not stored**: email, phone, IP-based analytics, advertising ids, read receipts, typing indicators, “last seen”.
 - **Retention (MVP)**: no message edit or delete, no room delete, no account erasure. Deactivation keeps message history ([ADR 0006](adr/0006-identity-and-retention.md)).
 
-## Reliability patterns (chat, when built)
+## Reliability patterns (chat)
 
 | Concern | Approach |
 | --- | --- |
@@ -141,7 +142,7 @@ flowchart LR
   API --> PG
 ```
 
-Add Redis beside PostgreSQL when the WebSocket gateway exists. Terminate TLS at the proxy. Next.js and the API are separate processes.
+Terminate TLS at the proxy. Next.js and the API are separate processes. Add Redis beside PostgreSQL when more than one API instance must share `message.new` fan-out.
 
 ## Architecture decision records
 

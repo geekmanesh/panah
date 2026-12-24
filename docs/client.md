@@ -1,6 +1,6 @@
 # Client
 
-Panah’s UI is a **Next.js** application in `client/`, speaking to the NestJS API over **REST**, and later **WebSocket**. This stack was chosen for maintainability, typing, and a clean default look without a heavy custom design system. Product work here starts after the server API for that slice exists ([ADR 0008](adr/0008-nestjs-ddd.md)). The auth Route Handlers and `DJANGO_API_URL` name are unchanged; that variable is the API base URL.
+Panah’s UI is a **Next.js** application in `client/`, speaking to the NestJS API over **REST** and **WebSocket**. The server gateway is live; the client socket helper is not built yet. This stack was chosen for maintainability, typing, and a clean default look without a heavy custom design system. Product work here starts after the server API for that slice exists ([ADR 0008](adr/0008-nestjs-ddd.md)). The auth Route Handlers and `DJANGO_API_URL` name are unchanged; that variable is the API base URL.
 
 ## Stack
 

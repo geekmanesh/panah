@@ -14,8 +14,9 @@
 - [x] Scaffold `client/` (Next.js + shadcn + TanStack Query)
 - [x] Root `README.md` linking to `docs/`
 - [x] CI: server unit + e2e tests, client lint/build
-- [ ] Chat module (rooms, membership, messages)
-- [ ] WebSocket gateway and Redis
+- [x] Chat module (rooms, membership, messages)
+- [x] WebSocket gateway for one API process
+- [ ] Redis fan-out for multiple API instances
 
 ### Exit criteria
 

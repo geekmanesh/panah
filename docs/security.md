@@ -2,7 +2,7 @@
 
 Panah is a chat product in a **privacy-sensitive** space. Security and authorization are part of the feature set, not an afterthought.
 
-This document describes **implemented** identity controls and chat REST authorization. The WebSocket adapter is not built yet.
+This document describes **implemented** identity controls, chat REST authorization, and the WebSocket handshake.
 
 ## Identity and access (decided)
 
@@ -49,13 +49,14 @@ Access-token guards reject missing or inactive users. `GET /api/users/me/` retur
 
 A stolen access token remains usable until it expires, unless the account is deactivated.
 
-### WebSocket authentication (planned)
+### WebSocket authentication
 
-Not implemented. When the gateway exists:
-
-1. JWT validated on `auth` message (signature, expiry, user active).
-2. Close connection on failure; no anonymous subscribe to rooms.
-3. Do not log token strings or message bodies.
+1. The client must send `auth` with an access JWT within 10 seconds, or the server closes with `4401`.
+2. The gateway verifies HS256, expiry, `token_use=access`, and that the user is active.
+3. Failure sends `auth.error` and closes with `4401`. Unauthenticated sockets cannot send or receive room events.
+4. A browser `Origin` that does not match `CORS_ORIGIN` is rejected.
+5. Membership is loaded from PostgreSQL on each `message.send` and on each `message.new` delivery. The client does not declare rooms.
+6. Do not log token strings or message bodies.
 
 Preferred transport: **WSS** behind TLS-terminated proxy.
 
@@ -110,7 +111,7 @@ See [ADR 0009](adr/0009-encryption-and-threat-model.md) for who can read which a
 | Headers | API sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`. CSP belongs on Next.js; HSTS belongs on the TLS proxy |
 | Body size | JSON bodies limited to 16 KiB |
 | SQL | ORM only |
-| Rate limit | Login 20 / 15 min / IP; register 10 / hour / IP. Chat send limits land with chat |
+| Rate limit | Login 20 / 15 min / IP; register 10 / hour / IP; chat send 60 / user / minute |
 | Errors | Generic to client; detailed in server logs without content |
 | Dependencies | Pin in `server/package.json`; review JWT updates |
 
@@ -152,7 +153,8 @@ Human review before merge when changing:
 - Rate limits are in-memory and single-process.
 - Access tokens are not denylisted; deactivation is the immediate kill switch.
 - Health checks prove database connectivity with `SELECT 1`. They do not expose database errors.
-- Chat REST enforces room membership. The WebSocket gateway is not built yet.
+- Chat REST and the WebSocket gateway enforce room membership. Live fan-out is in-process; a second API instance would not see those events until Redis is added.
+- WebSocket frames are limited to 16 KiB.
 
 ## References
 

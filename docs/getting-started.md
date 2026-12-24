@@ -1,6 +1,6 @@
 # Getting started
 
-Panah is a **monorepo**: a NestJS modular monolith in `server/`, and a Next.js client in `client/`. The HTTP API today is identity plus chat REST: rooms, membership, message send, and history ([ADR 0008](adr/0008-nestjs-ddd.md)). The WebSocket gateway is not built yet.
+Panah is a **monorepo**: a NestJS modular monolith in `server/`, and a Next.js client in `client/`. The API today is identity, chat REST, and the chat WebSocket at `/ws/chat/` ([ADR 0008](adr/0008-nestjs-ddd.md)).
 
 ## Prerequisites
 
@@ -42,7 +42,7 @@ End-to-end tests need the Postgres from `docker compose`.
 
 ### Auth endpoints
 
-Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return `username`, `access`, and `refresh`. Refresh is **`POST /api/auth/refresh/`** with `{ "refresh" }` and rotates the refresh token. Logout is **`POST /api/auth/logout/`** with `Authorization: Bearer <access>` and `{ "refresh" }`. The current user is **`GET /api/users/me/`** with `Authorization: Bearer <access>` and returns `{ "username" }`. Health is **`GET /api/health/`** and checks the database. Chat routes live under **`/api/rooms/`** and require a bearer access token.
+Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return `username`, `access`, and `refresh`. Refresh is **`POST /api/auth/refresh/`** with `{ "refresh" }` and rotates the refresh token. Logout is **`POST /api/auth/logout/`** with `Authorization: Bearer <access>` and `{ "refresh" }`. The current user is **`GET /api/users/me/`** with `Authorization: Bearer <access>` and returns `{ "username" }`. Health is **`GET /api/health/`** and checks the database. Chat routes live under **`/api/rooms/`** and require a bearer access token. Live delivery uses **`/ws/chat/`**.
 
 A Bruno collection for these routes lives in [`bruno/`](../bruno/). Open that folder in Bruno, select the **local** environment (`http://localhost:8000`), and run **Register**. The request picks a unique username, then **Login** and **Register username taken** reuse it.
 
@@ -64,7 +64,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws/chat/
 ```
 
-WebSocket chat is not implemented on the server yet. See [client.md](client.md).
+The server accepts that socket URL. The Next.js chat UI is not built yet. See [client.md](client.md) and [messaging.md](messaging.md).
 
 ## Documentation map
 
