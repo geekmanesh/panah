@@ -19,13 +19,14 @@ Canonical design: [`docs/architecture.md`](docs/architecture.md) and [`docs/proj
 
 | Path | Purpose |
 | --- | --- |
-| `server/src/identity/` | Identity module. Other modules call `GetActiveUser`, not TypeORM records |
-| `server/src/health/` | Public health check |
+| `server/src/identity/` | Identity module. Other modules call `GetActiveUser`, not TypeORM records. Public session read is `GET /api/users/me/` |
+| `server/src/chat/` | Chat domain and application. REST, persistence, and WebSocket are not mounted yet |
+| `server/src/health/` | Public health check; succeeds only when PostgreSQL answers |
 | `server/src/app.module.ts` | Composition root |
 | `client/` | Next.js client per `docs/client.md`. Auth proxies are unchanged |
 | `docs/` | Product and engineering truth |
 
-Chat is not implemented. Do not add it inside the identity module.
+Chat domain and application exist. Do not add chat inside the identity module. Do not mount chat HTTP until persistence lands.
 
 ## Security-first rules
 
@@ -62,7 +63,7 @@ Current work is the **server API**. Leave `client/` auth integration alone unles
 
 - **Minimal diffs**; match existing `server/` TypeScript style.
 - **Docs** — Update `docs/` when changing auth, WS protocol, or layout.
-- **Do not commit or push** unless the human asks.
+- **Commit after each completed feature.** Use Conventional Commits, split unrelated domains, and do not push unless the human asks.
 - **Tests** — Add for auth and permission bugs before cosmetic UI. From `server/`: `npm test` and `npm run test:e2e`.
 
 ## Key documents
