@@ -7,7 +7,7 @@ export class InvalidCredentialsError extends Error {
 
 export class InvalidUsernameError extends Error {
   constructor() {
-    super("Username must be 3-32 characters: a-z, 0-9, underscore.");
+    super("Username must be 3-32 characters: a-z, 0-9, hyphen.");
     this.name = "InvalidUsernameError";
   }
 }

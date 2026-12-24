@@ -24,7 +24,7 @@ const schema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .regex(/^[a-z0-9_]{3,32}$/, "Use 3-32 characters: a-z, 0-9, underscore."),
+    .regex(/^[a-z0-9-]{3,32}$/, "Use 3-32 characters: a-z, 0-9, hyphen."),
   password: z.string().min(8, "Use at least 8 characters."),
 });
 

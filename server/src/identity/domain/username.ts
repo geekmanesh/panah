@@ -1,4 +1,4 @@
-const USERNAME_RE = /^[a-z0-9_]{3,32}$/;
+const USERNAME_RE = /^[a-z0-9-]{3,32}$/;
 
 export class Username {
   private constructor(readonly value: string) {}
