@@ -1,0 +1,109 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: panah
+      POSTGRES_PASSWORD: panah
+      POSTGRES_DB: panah
+    ports:
+      - "5432:5432"
+    volumes:
+      - panah-pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U panah -d panah"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./server
+      target: runtime
+    environment:
+      PORT: "8000"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: panah
+      POSTGRES_PASSWORD: panah
+      POSTGRES_DB: panah
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-at-least-32-chars}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      TRUST_PROXY: "false"
+      MIGRATIONS_RUN: "true"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8000/api/health/').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  client:
+    build:
+      context: ./client
+      target: runtime
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8000/ws/chat/}
+    environment:
+      DJANGO_API_URL: http://api:8000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8000/ws/chat/}
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/login').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  postgres-test:
+    profiles: ["test"]
+    image: postgres:18
+    environment:
+      POSTGRES_USER: panah
+      POSTGRES_PASSWORD: panah
+      POSTGRES_DB: panah
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U panah -d panah"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  test:
+    profiles: ["test"]
+    build:
+      context: ./server
+      target: test
+    environment:
+      POSTGRES_HOST: postgres-test
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: panah
+      POSTGRES_PASSWORD: panah
+      POSTGRES_DB: panah
+      JWT_SECRET: test-secret-test-secret-test-secret-32
+      CORS_ORIGIN: http://localhost:3000
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+
+volumes:
+  panah-pg:
