@@ -2,9 +2,9 @@
 
 ## Status
 
-Accepted — December 2026
+Superseded in part — December 2026
 
-The UI directory name in this ADR is superseded by [ADR 0007](0007-modular-monolith.md): the Next.js app lives at `client/`, and `server/` is a modular monolith.
+The UI directory name in this ADR is superseded by [ADR 0007](0007-modular-monolith.md): the Next.js app lives at `client/`. The Django, DRF, and Channels backend in this ADR is superseded by [ADR 0008](0008-nestjs-ddd.md): `server/` is a NestJS modular monolith. The monorepo, Next.js client, and PostgreSQL choices still stand.
 
 ## Context
 

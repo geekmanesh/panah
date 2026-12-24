@@ -20,7 +20,7 @@ Examples:
 feat(chat): add room membership check on send
 fix(auth): reject expired refresh tokens
 docs: document websocket auth handshake
-chore(deps): pin django-redis
+chore(deps): pin argon2
 ```
 
 ## Workflow

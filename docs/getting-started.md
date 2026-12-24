@@ -1,65 +1,103 @@
 # Getting started
 
-Panah is a **monorepo**: a Django modular monolith in `server/`, and a Next.js client in `client/`. Current work is the API ([ADR 0007](adr/0007-modular-monolith.md)). This page focuses on `server/`.
+Panah is a **monorepo**: a NestJS modular monolith in `server/`, and a Next.js client in `client/`. The API covers identity, chat REST, and the chat WebSocket at `/ws/chat/` ([ADR 0008](adr/0008-nestjs-ddd.md)).
+
+The fastest local path is Docker Compose. Node.js is only required if you want to run the apps on the host.
 
 ## Prerequisites
 
-- **Python 3.14** (see `server/.python-version`)
-- **[uv](https://docs.astral.sh/uv/)** for Python deps
-- **Docker** + Compose for Postgres/Redis (cookiecutter layout)
-- **Node.js 20+** when working on `client/`
+- **Docker** + Compose
+- Optional host development: **Node.js 22+** for `server/`, **Node.js 20+** for `client/`
 
-## Backend (`server/`)
+## Run the stack
 
-### Install and run with Docker (recommended)
+From the repository root:
 
-From `server/`:
+```bash
+docker compose up --build -d
+```
+
+That starts PostgreSQL, the API, and the Next.js client.
+
+| Service | URL |
+| --- | --- |
+| Client | http://localhost:3000 |
+| API | http://localhost:8000 |
+| Health | http://localhost:8000/api/health/ |
+| WebSocket | ws://localhost:8000/ws/chat/ |
+| Postgres | localhost:5432 (`panah` / `panah`) |
+
+Useful commands:
+
+```bash
+docker compose ps
+docker compose logs -f
+docker compose down
+```
+
+`make up`, `make down`, `make logs`, `make test`, and `make smoke` wrap the same Compose commands.
+
+Local Compose uses `JWT_SECRET=local-dev-jwt-secret-at-least-32-chars` unless you copy [`.env.example`](../.env.example) to `.env` and change it. Do not use that default outside local development.
+
+On startup the API runs migrations unless `MIGRATIONS_RUN=false`. `GET /api/health/` returns 200 only when PostgreSQL answers.
+
+Stop any other Postgres already bound to port 5432, including `server/docker-compose.yml`, before starting this stack.
+
+## Try it
+
+Register two users in the browser at http://localhost:3000/register, then sign in at http://localhost:3000/login. Use **New** to open a direct chat or a group, then send messages in the conversation view. Live delivery uses the chat WebSocket; history loads over REST.
+
+Or run the smoke check against the running API:
+
+```bash
+./scripts/smoke.sh
+```
+
+That registers two users, opens a direct room, sends a message, and reads history as the other member.
+
+A Bruno collection for identity routes lives in [`bruno/`](../bruno/). Open that folder in Bruno, select the **local** environment (`http://localhost:8000`), and run **Register**.
+
+## Tests
+
+Server unit and end-to-end tests run in Docker against a separate Postgres so they do not wipe the app database:
+
+```bash
+docker compose --profile test run --rm --build test
+```
+
+## Host development (optional)
+
+Use this when you want hot reload on the host.
+
+### Database only
 
 ```bash
 cd server
-# Copy/env: see cookiecutter .envs under .envs/.local/
-docker compose -f docker-compose.local.yml up
+docker compose up -d
 ```
 
-Adjust compose file name if your tree uses a different convention (`local.yml`, etc.).
+Postgres listens on `localhost:5432` with user `panah`, password `panah`, database `panah`.
 
-### Install and run on host
+### API
 
 ```bash
 cd server
-uv sync
-uv run python manage.py migrate
-uv run python manage.py runserver
+cp .env.example .env
+npm install
+npm run start:dev
 ```
 
-For **WebSockets + Channels** (target state), use ASGI:
-
-```bash
-uv run uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --reload
-```
-
-Ensure Redis is running and `CHANNEL_LAYERS` is configured (see [architecture.md](architecture.md)).
-
-### Tests
+The API listens on port **8000**. Host Node 20 cannot load Argon2; use Node 22.
 
 ```bash
 cd server
-uv run pytest
-uv run mypy apps
+npm test
+npm run test:e2e
 ```
 
-### Create a superuser
+End-to-end tests need Postgres.
 
-```bash
-cd server
-uv run python manage.py createsuperuser
-```
-
-Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return a JWT pair. Refresh is **`POST /api/auth/refresh/`**. The Next.js app stores the refresh token in an httpOnly cookie.
-
-## Client (`client/`)
-
-The Next.js app is already in `client/`. Product screens wait on the API. To run the shell:
+### Client
 
 ```bash
 cd client
@@ -67,21 +105,19 @@ npm install
 npm run dev
 ```
 
-Set in `client/.env.local`:
+`client/.env.local` still uses the existing variable names:
 
 ```
+DJANGO_API_URL=http://localhost:8000
 NEXT_PUBLIC_API_URL=http://localhost:8000
 NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws/chat/
 ```
 
-See [client.md](client.md).
+The Next.js auth proxies call `DJANGO_API_URL`. That name was left so the client integration did not change. Point it at this API.
 
-## API exploration
+## API surface
 
-With the server running and schema enabled:
-
-- OpenAPI schema: `/api/schema/`
-- Swagger UI (dev/admin): `/api/docs/`
+Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return `username`, `access`, and `refresh`. Refresh is **`POST /api/auth/refresh/`** with `{ "refresh" }` and rotates the refresh token. Logout is **`POST /api/auth/logout/`** with `Authorization: Bearer <access>` and `{ "refresh" }`. The current user is **`GET /api/users/me/`** with `Authorization: Bearer <access>` and returns `{ "username" }`. Health is **`GET /api/health/`**. Chat routes live under **`/api/rooms/`** and require a bearer access token. Live delivery uses **`/ws/chat/`**.
 
 ## Documentation map
 

@@ -1,0 +1,9 @@
+info:
+  name: auth
+  type: folder
+  seq: 2
+
+request:
+  headers:
+    - name: Content-Type
+      value: application/json

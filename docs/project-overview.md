@@ -20,7 +20,7 @@ Self-hosted-style private messaging: sign up with a username, join rooms, send m
 | --- | --- |
 | **Team member** | Register, pick a username, DM or join groups, chat in the browser |
 | **Group admin** | Create groups, add/remove members (within product rules) |
-| **Operator / developer** | Run `server` + `client`, monitor health, use Django admin sparingly |
+| **Operator / developer** | Run `server` + `client`, monitor `GET /api/health/` |
 
 ## Core user stories (MVP+)
 
@@ -37,7 +37,7 @@ Self-hosted-style private messaging: sign up with a username, join rooms, send m
 - Social login (Google, etc.)
 - Public federation (Matrix, XMPP) — possible long-term ADR
 - End-to-end encryption (server can read messages in MVP)
-- Marketing site / server-rendered Django pages as product UI
+- Marketing site or a second server-rendered UI
 
 ## Privacy principles
 

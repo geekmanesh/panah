@@ -6,14 +6,14 @@ Accepted — December 2026
 
 ## Context
 
-The Next.js client must call Django with a short-lived access JWT and renew it with a refresh JWT. Storing both tokens in `localStorage` makes XSS able to steal a long-lived credential. [security.md](../security.md) already preferred memory for the access token and an httpOnly cookie for refresh, but left the final choice until implementation.
+The Next.js client must call the API with a short-lived access JWT and renew it with a refresh JWT. The API is the NestJS server ([ADR 0008](0008-nestjs-ddd.md)). Storing both tokens in `localStorage` makes XSS able to steal a long-lived credential. [security.md](../security.md) already preferred memory for the access token and an httpOnly cookie for refresh, but left the final choice until implementation.
 
 ## Decision
 
 - **Access JWT** lives only in **JavaScript memory** (module singleton or React context). It is never written to `localStorage`, `sessionStorage`, or a readable cookie.
-- **Refresh JWT** is set as an **`httpOnly`**, **`Secure`**, **`SameSite=Lax`** cookie by a **Next.js Route Handler** that proxies Django’s refresh endpoint. Browser JavaScript cannot read it.
-- Logout clears the cookie and asks Django to **blacklist** the refresh token.
-- The browser does **not** call Django’s refresh URL directly.
+- **Refresh JWT** is set as an **`httpOnly`**, **`Secure`**, **`SameSite=Lax`** cookie by a **Next.js Route Handler** that proxies the API refresh endpoint. Browser JavaScript cannot read it.
+- Logout clears the cookie and asks the API to **revoke** the refresh token.
+- The browser does **not** call the API refresh URL directly.
 
 ## Consequences
 

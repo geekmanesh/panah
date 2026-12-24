@@ -1,6 +1,6 @@
 # Data model
 
-Logical schema for chat. Physical tables live in Django migrations under `apps.chat` and `apps.users`.
+Logical schema. Identity tables exist via `InitIdentity1734450000000`, `AddRefreshRevokeReason1734450000001`, and `HardenIdentitySchema1734450000002`. Chat tables exist via `InitChat1734450000003`.
 
 ## Entity relationship
 
@@ -16,8 +16,7 @@ erDiagram
     string username UK
     string password_hash
     bool is_active
-    bool is_staff
-    datetime date_joined
+    datetime created_at
   }
 
   Room {
@@ -48,18 +47,28 @@ erDiagram
   }
 ```
 
-## `User` (`apps.users`)
+## `User` (table `users`)
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `id` | integer | Existing `AbstractUser` primary key. Not used in public URLs |
-| `username` | varchar, unique | `^[a-z0-9_]{3,32}$`, stored lowercase. This is the public identifier |
-| `password` | hashed | Django Argon2 |
-| `is_active` | bool | Soft-disable account |
-| `is_staff` | bool | Django admin only |
-| `date_joined` | datetime | Account creation |
+| `id` | integer identity | Not used in public URLs |
+| `username` | varchar(32), unique | `^[a-z0-9-]{3,32}$`, stored lowercase. Public identifier. PostgreSQL `CHECK` enforces the same pattern |
+| `password_hash` | text | Argon2id |
+| `is_active` | bool | Soft-disable account. Login fails while false |
+| `created_at` | timestamptz | Account creation |
 
-**Not collected by the API**: `email`, `phone`, display name. The scaffold `name` column may exist; registration leaves it blank. Do not require it.
+**Not collected**: email, phone, display name.
+
+Refresh tokens live in `refresh_tokens`: `jti` (uuid), `user_id` (FK to `users.id`), `expires_at`, `revoked_at`, `revoke_reason`. A refresh JWT is usable only while `revoked_at` is null and `expires_at` is in the future. Rotation marks the presented `jti` `rotated` and inserts the replacement row in one transaction. Reuse of a rotated token marks the user’s remaining refresh tokens `reuse` ([ADR 0010](adr/0010-session-reuse-and-auth-abuse.md)).
+
+**Refresh-token constraints and indexes**
+
+- `revoke_reason` is null or one of `rotated`, `logout`, `inactive`, `reuse`.
+- A non-null `revoke_reason` requires `revoked_at`.
+- Index `refresh_tokens_user_id_idx` on `user_id`.
+- Partial index `refresh_tokens_user_active_idx` on `user_id` where `revoked_at` is null, used when revoking a user’s live sessions.
+
+Identity lookups are primary-key or unique-username reads. Chat history indexes land with the chat tables.
 
 ## `Room`
 
@@ -67,7 +76,7 @@ erDiagram
 | --- | --- | --- |
 | `id` | UUID | Exposed in URLs |
 | `kind` | `direct` \| `group` | DM exactly two members |
-| `title` | varchar, nullable | Required for `group`; for DM derive from the other username in the API |
+| `title` | varchar, nullable | Required for `group` (1-80 characters); for DM derive from the other username in the API |
 | `direct_key` | varchar, unique, nullable | Sorted `"<low_user_id>:<high_user_id>"` for `direct`; null for `group` |
 | `created_at` | datetime | |
 | `message_sequence` | bigint | Increment atomically when persisting a message |

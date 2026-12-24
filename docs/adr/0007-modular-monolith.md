@@ -2,9 +2,9 @@
 
 ## Status
 
-Accepted — December 2026
+Superseded for the server stack — December 2026
 
-Supersedes the `frontend/` directory name in [ADR 0001](0001-monorepo-and-stack.md). Does not change the monorepo, Django, Next.js, PostgreSQL, or Redis choices in that ADR.
+Supersedes the `frontend/` directory name in [ADR 0001](0001-monorepo-and-stack.md): the Next.js app lives at `client/`. The Django app layout in this ADR is superseded by [ADR 0008](0008-nestjs-ddd.md). One deployable, one PostgreSQL database, and module boundaries still stand. Redis returns with the chat module.
 
 ## Context
 
@@ -12,7 +12,9 @@ Panah is one product with two programs: a Django API (REST + WebSocket) and a Ne
 
 ## Decision
 
-### Server: modular monolith
+The Django app table below records the previous module map. The current server layout is [ADR 0008](0008-nestjs-ddd.md). The `client/` directory decision in this ADR still applies.
+
+### Server: modular monolith (historical)
 
 `server/` is **one deployable**. One Django process, one PostgreSQL database, one Redis. Modules are Django apps. They do not call each other over HTTP.
 

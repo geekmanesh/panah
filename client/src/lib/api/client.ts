@@ -1,33 +1,68 @@
+import { API_URL } from "@/lib/config";
+import { ApiError, readApiError } from "@/lib/api/errors";
 import { getAccessToken, setSession } from "@/lib/auth/session";
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
-export class ApiError extends Error {
-  status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+let refreshInFlight: Promise<boolean> | null = null;
 
 async function refreshAccess(): Promise<boolean> {
-  const response = await fetch("/api/auth/refresh", { method: "POST" });
+  if (!refreshInFlight) {
+    refreshInFlight = doRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+async function doRefresh(): Promise<boolean> {
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/refresh", { method: "POST", cache: "no-store" });
+  } catch {
+    setSession(null);
+    return false;
+  }
   if (!response.ok) {
     setSession(null);
     return false;
   }
-  const data = (await response.json()) as { access: string };
-  const me = await fetch(`${apiUrl}/api/users/me/`, {
-    headers: { Authorization: `Bearer ${data.access}` },
-  });
+  let access: string;
+  try {
+    const data = (await response.json()) as { access?: string };
+    if (!data.access) {
+      setSession(null);
+      return false;
+    }
+    access = data.access;
+  } catch {
+    setSession(null);
+    return false;
+  }
+  let me: Response;
+  try {
+    me = await fetch(`${API_URL}/api/users/me/`, {
+      headers: { Authorization: `Bearer ${access}` },
+      cache: "no-store",
+    });
+  } catch {
+    setSession(null);
+    return false;
+  }
   if (!me.ok) {
     setSession(null);
     return false;
   }
-  const user = (await me.json()) as { username: string };
-  setSession({ access: data.access, username: user.username });
-  return true;
+  try {
+    const user = (await me.json()) as { username?: string };
+    if (!user.username) {
+      setSession(null);
+      return false;
+    }
+    setSession({ access, username: user.username });
+    return true;
+  } catch {
+    setSession(null);
+    return false;
+  }
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -39,34 +74,54 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
-    return fetch(`${apiUrl}${path}`, { ...init, headers });
+    return fetch(`${API_URL}${path}`, { ...init, headers, cache: "no-store" });
   };
 
-  let response = await send(getAccessToken());
+  let response: Response;
+  try {
+    response = await send(getAccessToken());
+  } catch {
+    throw new ApiError(0, "Cannot reach the server.");
+  }
+
   if (response.status === 401) {
     const refreshed = await refreshAccess();
     if (refreshed) {
-      response = await send(getAccessToken());
-    }
-  }
-  if (!response.ok) {
-    let detail = response.statusText;
-    try {
-      const body = (await response.json()) as { detail?: string };
-      if (body.detail) {
-        detail = body.detail;
+      try {
+        response = await send(getAccessToken());
+      } catch {
+        throw new ApiError(0, "Cannot reach the server.");
       }
-    } catch {
-      detail = response.statusText;
     }
-    throw new ApiError(response.status, detail);
   }
-  return response.json() as Promise<T>;
+
+  if (response.status === 401) {
+    setSession(null);
+    throw new ApiError(401, "Please sign in again.");
+  }
+
+  if (!response.ok) {
+    throw await readApiError(response);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new ApiError(response.status, "The server returned an unreadable response.");
+  }
 }
 
 export async function restoreSession(): Promise<boolean> {
   if (getAccessToken()) {
     return true;
   }
+  return refreshAccess();
+}
+
+export async function refreshSession(): Promise<boolean> {
   return refreshAccess();
 }

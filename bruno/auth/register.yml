@@ -1,0 +1,43 @@
+info:
+  name: Register
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/register/"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "username": "{{username}}",
+        "password": "{{password}}"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const suffix = Date.now().toString(36);
+        bru.setEnvVar("username", `user-${suffix}`);
+    - type: after-response
+      code: |-
+        if (res.status === 201) {
+          bru.setEnvVar("username", res.body.username);
+          bru.setEnvVar("access", res.body.access);
+          bru.setEnvVar("refresh", res.body.refresh);
+        }
+    - type: tests
+      code: |-
+        test("registers with username and password", function () {
+          expect(res.status).to.equal(201);
+          expect(res.body.username).to.equal(bru.getEnvVar("username"));
+          expect(res.body.access).to.be.a("string");
+          expect(res.body.refresh).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true

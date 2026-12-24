@@ -1,254 +1,127 @@
 # Project structure
 
-Monorepo layout for Panah. **`server/` is a modular monolith** ([ADR 0007](adr/0007-modular-monolith.md)): one Django process, identity and chat as modules, `config` as the composition root. **The Next.js UI lives in `client/`.** Root-level `docs/` and `AGENTS.md` apply to both. Current work is the server API.
+Monorepo layout for Panah. **`server/` is a NestJS modular monolith** ([ADR 0008](adr/0008-nestjs-ddd.md)): one process, identity as a module, `app.module.ts` as the composition root. **The Next.js UI lives in `client/`.** Root-level `docs/` and `AGENTS.md` apply to both.
 
-## Repository tree (target)
+## Repository tree
 
 ```
 panah/
-├── AGENTS.md                 # Rules for coding agents
-├── docs/                     # Product + engineering documentation
-│   ├── adr/                  # Architecture decision records
+├── AGENTS.md
+├── Makefile
+├── docker-compose.yml        # local Postgres, API, client, and test profile
+├── scripts/smoke.sh          # register, DM, send, history
+├── docs/
+│   ├── adr/                  # 0001–0010
 │   ├── architecture.md
 │   ├── data-model.md
 │   ├── client.md
 │   ├── messaging.md
 │   ├── project-overview.md
-│   ├── project-structure.md  # This file
+│   ├── project-structure.md
 │   ├── security.md
 │   ├── getting-started.md
 │   └── roadmap.md
 │
-├── server/                   # Modular monolith (API + WebSocket + admin)
-│   ├── apps/
-│   │   ├── users/            # Identity module (app label stays `users`)
-│   │   ├── chat/             # Chat module — rooms, messages, consumers
-│   │   ├── contrib/          # Cookiecutter contrib (sites, etc.)
-│   │   ├── static/           # Legacy static (admin); not product UI
-│   │   └── templates/        # Legacy templates; deprecate for product
-│   ├── config/
-│   │   ├── settings/         # base, local, production, test
-│   │   ├── urls.py           # HTTP routes
-│   │   ├── asgi.py           # HTTP + WebSocket entry
-│   │   ├── api_router.py     # DRF router
-│   │   ├── websocket.py      # REPLACE — route to Channels
-│   │   └── celery_app.py
-│   ├── compose/              # Docker build contexts
-│   ├── .envs/                # Env templates per environment
+├── server/                   # NestJS API
+│   ├── src/
+│   │   ├── main.ts
+│   │   ├── app.module.ts     # composition root
+│   │   ├── config/           # env and AppConfig
+│   │   ├── health/               # DB-aware GET /api/health/
+│   │   ├── shared/http/      # exception filter, headers, auth rate limit
+│   │   ├── identity/
+│   │   │   ├── domain/           # User, Username, ports, errors
+│   │   │   ├── application/      # register, login, refresh, logout
+│   │   │   ├── infrastructure/   # TypeORM, Argon2, JWT
+│   │   │   └── presentation/     # auth/users controllers, JWT guard, identity errors
+│   │   └── chat/
+│   │       ├── domain/           # Room, Message, ports, errors
+│   │       ├── application/      # DM, group, membership, send, history
+│   │       ├── infrastructure/   # TypeORM records, migration, send limiter, in-process fan-out
+│   │       └── presentation/     # rooms and messages controllers, chat gateway
+│   ├── test/                 # HTTP and WebSocket tests
+│   ├── Dockerfile
+│   ├── docker-compose.yml    # Postgres only, for host-side API work
 │   ├── .env.example
-│   ├── manage.py
-│   ├── pyproject.toml
-│   ├── uv.lock
-│   ├── tests/                # Repo-level tests (if any)
-│   └── docker-compose.*.yml  # Local/prod stacks
+│   └── package.json
 │
-└── client/                   # Next.js web app (after the API)
-    ├── src/
-    │   ├── app/              # App Router pages and layouts
-    │   ├── components/       # UI and feature components
-    │   └── lib/              # API client, WebSocket, auth helpers
-    ├── public/
-    ├── package.json
-    ├── tsconfig.json
-    ├── next.config.ts
-    ├── tailwind.config.ts
-    └── components.json       # shadcn/ui config
+├── bruno/                    # Bruno collection for identity HTTP
+└── client/                   # Next.js web app
+    ├── Dockerfile
+    └── src/
 ```
 
-Optional later:
+Chat lives in `server/src/chat/` with the same four layers. `ChatModule` is mounted in `app.module.ts`. The WebSocket gateway listens at `/ws/chat/`.
 
-- `panah/.github/workflows/` — CI for server + client
-- `panah/Makefile` or `justfile` — wrapper commands at repo root
+## Layer rules
 
-## Server modules
-
-| Module | Path | Public surface | Private |
-| --- | --- | --- | --- |
-| Identity | `apps/users/` | `public.py` for other modules; `api/` mounted by `config` | `models`, allauth adapters, template views |
-| Chat | `apps/chat/` | `services.py`, `selectors.py`; `api/` and `consumers.py` mounted by `config` | `models` |
-| Composition root | `config/` | Settings, `urls`, `asgi`, `api_router` | Domain rules do not live here |
-
-Cross-module rule: chat calls `apps.users.public` (for example `get_active_user`). It does not import `apps.users.models` at runtime. User foreign keys use `settings.AUTH_USER_MODEL`. The Django app label stays `users`.
-
-## Backend (`server/`)
-
-### Settings modules
-
-| File | Use |
-| --- | --- |
-| `config/settings/base.py` | Shared apps, middleware, DRF, JWT, Channels |
-| `config/settings/local.py` | Debug, CORS for `localhost:3000`, console email off |
-| `config/settings/production.py` | Secure cookies, HSTS, real Redis/Postgres |
-| `config/settings/test.py` | Fast tests, in-memory channel layer optional |
-
-### Django apps
-
-#### `apps.users` — identity
-
-```
-apps/users/
-├── public.py           # Cross-module API (get_active_user)
-├── models.py           # User: username-centric AbstractUser (private to this module)
-├── api/
-│   ├── serializers.py
-│   └── views.py        # → split auth (login/register/refresh) vs profile
-├── admin.py
-├── migrations/
-└── tests/
-```
-
-**Target API surface** (prefix `/api/`):
-
-| Method | Path | Purpose |
+| Layer | Path | Responsibility |
 | --- | --- | --- |
-| POST | `/api/auth/register/` | Username + password create |
-| POST | `/api/auth/login/` | JWT pair |
-| POST | `/api/auth/refresh/` | Rotate access |
-| POST | `/api/auth/logout/` | Blacklist refresh |
-| GET/PATCH | `/api/users/me/` | Current user |
+| Domain | `identity/domain/` | `User` entity, `Username`, password policy, `UserRepository` port, domain errors |
+| Application | `identity/application/` | Use cases and ports for hashing, JWT, and refresh-token storage |
+| Infrastructure | `identity/infrastructure/` | `UserRecord`, `RefreshTokenRecord`, migration, Argon2id, `jsonwebtoken` |
+| Presentation | `identity/presentation/` | Routes, validation, HTTP status codes |
 
-Legacy server-rendered `users/urls.py` and allauth flows are **not** used by the Next.js client. Other modules use `public.py`, not these views.
+Domain files do not import `@nestjs/*` or `typeorm`. Application files do not import infrastructure. `identity.module.ts` binds ports to implementations.
 
-#### `apps.chat` — chat module
+Other modules call **`GetActiveUser`**, which `IdentityModule` exports. They do not import `user.record.ts`.
 
-```
-apps/chat/
-├── __init__.py
-├── apps.py
-├── models.py           # Room, RoomMember, Message
-├── permissions.py      # IsRoomMember, IsGroupAdmin
-├── selectors.py        # Query helpers (list rooms for user, history page)
-├── services.py         # create_dm, send_message, add_member
-├── api/
-│   ├── serializers.py
-│   ├── views.py        # ViewSets / APIViews
-│   └── urls.py         # Optional; prefer central api_router
-├── consumers.py        # RoomConsumer, connection auth
-├── routing.py          # websocket_urlpatterns
-├── signals.py          # Optional; keep thin
-├── migrations/
-└── tests/
-    ├── test_api.py
-    ├── test_services.py
-    └── test_consumers.py
-```
+## HTTP surface (identity)
 
-**Target REST surface**:
-
-| Method | Path | Purpose |
+| Method | Path | Auth |
 | --- | --- | --- |
-| GET/POST | `/api/rooms/` | List / create group (DM via service) |
-| GET/PATCH/DELETE | `/api/rooms/{id}/` | Metadata |
-| GET/POST/DELETE | `/api/rooms/{id}/members/` | Membership |
-| GET/POST | `/api/rooms/{id}/messages/` | History (cursor) / send (optional REST fallback) |
+| `GET` | `/api/health/` | Public |
+| `POST` | `/api/auth/register/` | Public |
+| `POST` | `/api/auth/login/` | Public |
+| `POST` | `/api/auth/refresh/` | Public (refresh token in body) |
+| `POST` | `/api/auth/logout/` | Bearer access token |
+| `GET` | `/api/users/me/` | Bearer access token |
+| `GET` | `/api/rooms/` | Bearer access token |
+| `POST` | `/api/rooms/direct/` | Bearer access token |
+| `POST` | `/api/rooms/groups/` | Bearer access token |
+| `POST` | `/api/rooms/{id}/members/` | Bearer access token |
+| `DELETE` | `/api/rooms/{id}/members/{username}/` | Bearer access token |
+| `GET` | `/api/rooms/{id}/messages/` | Bearer access token |
+| `POST` | `/api/rooms/{id}/messages/` | Bearer access token |
 
-WebSocket: see [messaging.md](messaging.md).
+Trailing slashes are accepted. The client proxies already send them. Chat routes require room membership. A missing room and a non-member both return 404.
 
-### Config wiring
+The live socket is `GET /ws/chat/` (upgrade). It is outside the `/api` prefix. Auth is the first JSON frame, not a query token.
 
-```
-config/
-├── api_router.py       # register users + chat viewsets
-├── urls.py             # /api/, admin, drop public template pages over time
-├── asgi.py             # ProtocolTypeRouter: http + websocket
-└── routing.py          # may re-export apps.chat.routing
-```
+## Client tree
 
-### Infrastructure folders (existing)
-
-| Path | Role |
-| --- | --- |
-| `compose/local/django/` | Dev container start command — ensure ASGI + Channels |
-| `compose/production/` | nginx, Traefik, postgres, redis, django |
-| `.envs/.local/` | `DJANGO_*`, `POSTGRES_*`, `REDIS_*` |
-
-### What to deprecate (product path)
-
-- `apps/templates/pages/*` — marketing/home templates
-- Sign-up flows that require **email verification**
-- DRF **TokenAuthentication** as default (replace with JWT)
-- `config/websocket.py` ping/pong stub
-
-Keep until removed intentionally:
-
-- Django **admin** for support
-- **drf-spectacular** for API docs (restrict in production)
-
-## Client (`client/`)
-
-Detailed conventions: [client.md](client.md). Build screens after the API for that slice exists.
-
-```
-client/src/
-├── app/
-│   ├── layout.tsx              # Root layout, fonts, providers
-│   ├── (auth)/
-│   │   ├── login/page.tsx
-│   │   └── register/page.tsx
-│   ├── (app)/
-│   │   ├── layout.tsx          # Authenticated shell: sidebar + outlet
-│   │   ├── page.tsx            # Room list / inbox
-│   │   └── c/[roomId]/page.tsx # Single conversation
-│   └── api/                    # Optional Route Handlers (BFF, refresh cookie)
-├── components/
-│   ├── ui/                     # shadcn primitives (Button, Input, ScrollArea)
-│   ├── chat/
-│   │   ├── message-list.tsx
-│   │   ├── message-composer.tsx
-│   │   ├── room-list.tsx
-│   │   └── connection-status.tsx
-│   └── layout/
-│       ├── app-shell.tsx
-│       └── auth-card.tsx
-└── lib/
-    ├── api/
-    │   ├── client.ts           # fetch wrapper + base URL
-    │   ├── auth.ts
-    │   ├── rooms.ts
-    │   └── messages.ts
-    ├── ws/
-    │   ├── client.ts           # connect, reconnect, heartbeat
-    │   └── events.ts           # typed event map
-    ├── auth/
-    │   ├── session.ts          # access token in memory
-    │   └── providers.tsx       # React context for auth + query client
-    └── types/
-        ├── api.ts              # align with OpenAPI / manual types
-        └── ws.ts
-```
-
-**Environment variables** (`client/.env.local`):
-
-| Variable | Example | Purpose |
-| --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | REST base |
-| `NEXT_PUBLIC_WS_URL` | `ws://localhost:8000/ws/chat/` | WebSocket endpoint |
+The client layout is described in [client.md](client.md). Do not rename its auth helpers or `DJANGO_API_URL` as part of server work. That variable is the base URL of this API.
 
 ## Cross-cutting concerns
 
 | Concern | Location |
 | --- | --- |
-| OpenAPI schema | `server` — `/api/schema/` |
-| CORS | `django-cors-headers` — client origin only |
-| i18n | English first; Django `locale/` exists if needed later |
-| Secrets | `.envs/`, never committed; document in `getting-started.md` |
+| CORS | `CORS_ORIGIN` (default `http://localhost:3000`) |
+| Secrets | `server/.env` and root `.env`, never committed. Templates: `.env.example`, `server/.env.example` |
+| Local stack | Root `docker-compose.yml` |
+| Database pool | `POSTGRES_POOL_SIZE`, connection timeout, statement timeout |
+| Migrations | identity persistence migrations, run on startup unless `MIGRATIONS_RUN=false` |
+| Health | `GET /api/health/` runs `SELECT 1` |
+| i18n | English first |
 
 ## Naming conventions
 
 | Entity | Convention |
 | --- | --- |
-| Django apps | lowercase `chat`, `users` under `apps/` |
-| API routes | kebab-case or plural nouns (`/api/rooms/`) |
-| WebSocket events | snake_case with dot namespace (`message.new`) |
-| React components | PascalCase files in `components/` |
-| TypeScript modules | camelCase functions; `use*` hooks for React |
+| Modules | `identity`, `health`, later `chat` under `src/` |
+| Domain types | `User`, `Username` |
+| ORM records | `UserRecord`, table `users` |
+| API routes | plural nouns (`/api/auth/`, later `/api/rooms/`) |
+| WebSocket events | dot namespace (`message.new`) |
+| React components | PascalCase files in `client/src/components/` |
 
-## Tests layout
+## Tests
 
-| Area | Command (from `server/`) |
+| Area | Command |
 | --- | --- |
-| Django | `uv run pytest` |
-| Type check | `uv run mypy apps` |
+| Domain and use cases | `npm test` from `server/` |
+| HTTP and WebSocket | `npm run test:e2e` from `server/` (needs Postgres) |
+| Typecheck | `npm run typecheck` from `server/` |
 | Client | `npm run lint` from `client/` |
 
-Security-sensitive tests first: auth, non-member room access, JWT expiry, WS auth failure.
+Security-sensitive tests first: auth, non-member room access, JWT expiry, refresh reuse, WebSocket auth timeout.

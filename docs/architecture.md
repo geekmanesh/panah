@@ -8,8 +8,8 @@ Panah is a **privacy-oriented chat platform**: direct messages and groups, **use
 | --- | --- |
 | Fast, reliable chat | WebSockets for live delivery; REST for history and commands; idempotent sends |
 | Minimal tracking | No product analytics, no contact graph from PII; optional features (read receipts, typing) off by default |
-| No email / phone | Custom user model path: username-centric signup; remove mandatory email from auth flows |
-| Internal team, clear ownership | Monorepo: one Django modular monolith + Next.js client; docs and ADRs beside code |
+| No email / phone | Username-centric signup on the identity module |
+| Internal team, clear ownership | Monorepo: one NestJS modular monolith + Next.js client; docs and ADRs beside code |
 | Security-first | JWT with short access tokens; every room action checked against membership |
 
 ## System context
@@ -21,92 +21,73 @@ flowchart TB
   end
 
   subgraph panah [Panah monorepo]
-    API[Django REST API]
-    WS[Django Channels WebSocket]
-    Worker[Celery workers optional]
+    API[NestJS API]
   end
 
   subgraph data [Data plane]
     PG[(PostgreSQL)]
-    Redis[(Redis)]
   end
 
   Web -->|HTTPS JSON| API
-  Web -->|WSS| WS
+  Web -->|WSS /ws/chat/| API
   API --> PG
-  WS --> PG
-  WS --> Redis
-  API --> Redis
-  Worker --> Redis
-  Worker --> PG
 ```
 
-- **Next.js** is the only user-facing UI (App Router). Django template pages in `server/` are legacy from the cookiecutter scaffold and are **not** the product surface.
-- **REST** handles signup, login, token refresh, room list, message history, membership changes.
-- **WebSockets** handle message fan-out and delivery acknowledgements. Presence, typing, and read receipts are out of scope ([ADR 0005](adr/0005-realtime-session.md)).
+- **Next.js** is the only user-facing UI (App Router).
+- **REST today** is identity, health, rooms, membership, message send, and history. Health returns `{ "status": "ok" }` only after `SELECT 1` succeeds.
+- **WebSockets** carry live `message.new` fan-out at `/ws/chat/` ([ADR 0005](adr/0005-realtime-session.md)). One API process fans out in memory. Redis is the multi-instance fan-out path.
 
 ## Stack (decided)
 
 | Layer | Choice | Notes |
 | --- | --- | --- |
-| API | **Django 6** + **DRF** | Existing project under `server/` |
-| Real-time | **Django Channels** + **Redis** channel layer | Replace stub in `config/websocket.py`; `django-redis` already present |
-| AuthN | **Username + password** → **JWT** (`djangorestframework-simplejwt`) | Access 15 minutes; refresh 7 days, rotated and blacklisted on logout |
-| AuthZ | **Room membership** | No room id without membership check on every read/write |
-| Primary DB | **PostgreSQL** | Messages and membership; migrations via Django |
-| Cache / pub-sub | **Redis** | Channel layer; optional cache for hot room metadata |
-| Client | **Next.js** (App Router) + **TypeScript** | `client/`; product work after the API |
-| UI kit | **Tailwind CSS** + **shadcn/ui** | Accessible Radix primitives; easy to keep visually consistent |
+| API | **NestJS** | `server/`. DDD and four layers per module ([ADR 0008](adr/0008-nestjs-ddd.md)) |
+| Real-time | **NestJS WebSocket gateway** | Live at `/ws/chat/`. In-process fan-out for one instance. Redis remains the multi-instance path in [ADR 0005](adr/0005-realtime-session.md) |
+| AuthN | **Username + password** → **JWT** | Access 15 minutes; refresh 7 days, rotated and revoked on logout |
+| AuthZ | **Room membership** | Required on every chat read/write once chat exists |
+| Primary DB | **PostgreSQL** | TypeORM migrations. `synchronize` off |
+| Client | **Next.js** (App Router) + **TypeScript** | `client/`. Auth proxies unchanged |
+| UI kit | **Tailwind CSS** + **shadcn/ui** | |
 | Client data | **TanStack Query** | REST caching, retries, pagination |
-| Live client | **Native WebSocket** (+ small `lib/ws` helper) | Thin wrapper for reconnect and auth handshake |
-| API schema | **drf-spectacular** | OpenAPI for client codegen optional later |
-| Packaging (Python) | **uv** + `pyproject.toml` | Already in `server/` |
-| Local / deploy | **Docker Compose** (cookiecutter layout) | Extend compose for Channels + client dev |
-| Server shape | **Modular monolith** | One Django process; identity and chat modules ([ADR 0007](adr/0007-modular-monolith.md)) |
+| Live client | **Native WebSocket** | `client/src/lib/ws` — one socket per tab |
+| Packaging | **npm** | Pinned versions in `server/package-lock.json` |
+| Local DB | **Docker Compose** | `server/docker-compose.yml` |
+| Server shape | **Modular monolith** | One NestJS process ([ADR 0008](adr/0008-nestjs-ddd.md)) |
 
-See [project-structure.md](project-structure.md) for directories and module boundaries.
+See [project-structure.md](project-structure.md) for directories and layer rules.
 
 ## Server: modular monolith
 
-`server/` is one deployable ([ADR 0007](adr/0007-modular-monolith.md)). Identity (`apps.users`) and chat (`apps.chat`) own their tables. `config` is the composition root: it mounts HTTP and WebSocket adapters and does not contain domain rules. Modules do not import `config`, and they do not import each other’s models at runtime. Chat resolves a user through `apps.users.public`. The Next.js program in `client/` is outside the monolith.
+`server/` is one deployable. The identity module owns `users` and `refresh_tokens`. `app.module.ts` is the composition root: it connects PostgreSQL with a bounded pool and statement timeout, runs migrations when `MIGRATIONS_RUN` is true, and mounts HTTP adapters. It does not contain domain rules.
 
-Current work is this API. Client features wait until the API for that slice exists.
+Modules do not import each other’s ORM records. A later chat module resolves a person through `GetActiveUser`. The Next.js program in `client/` is outside the monolith.
 
 ## Logical components
 
-### 1. Identity (`apps.users` → evolve)
+### 1. Identity (`src/identity/`)
 
-- **User**: unique `username`, password hash (Argon2 via Django), no required email or phone.
-- **JWT issuance**: login returns access + refresh; refresh endpoint rotates tokens per [security.md](security.md).
-- **Migration note**: today’s cookiecutter stack uses django-allauth with mandatory email. Product registration **bypasses allauth** ([ADR 0006](adr/0006-identity-and-retention.md)).
+- **User**: unique `username`, Argon2id password hash, `is_active`, integer id. No email or phone.
+- **Use cases**: register, login, refresh (rotate), logout (revoke).
+- **JWT**: `user_id`, `exp`, `iat`, `jti`, `token_use`.
 
-### 2. Chat domain (new `apps.chat`)
+### 2. Chat (`src/chat/`)
 
-| Submodule | Responsibility |
+Domain, application, PostgreSQL persistence, REST, and the WebSocket gateway are implemented.
+
+| Piece | Responsibility |
 | --- | --- |
-| `models` | `Room`, `RoomMember`, `Message` |
-| `api` | ViewSets: rooms, messages, members |
-| `services` | Create DM, add member, persist message, enforce caps |
-| `consumers` | Channels consumer: subscribe per room, broadcast, ack |
-| `permissions` | `IsRoomMember`, role checks for group admin actions |
+| Domain | `Room`, membership, `Message`, body/title/id rules |
+| Application | Create DM or group, add/remove members, send, list rooms, page history |
+| Presentation | REST rooms, membership, send, and history. WebSocket gateway at `/ws/chat/` |
+| Authorization | Room membership on every read and write; missing rooms and non-members share one denial |
 
-### 3. Real-time gateway (`config.asgi` + Channels)
+Send is idempotent on `(sender, client_id)`. Ordering uses a per-room `sequence`. A successful send means the message was accepted by the use case; it does not mean a recipient received it. Read receipts are out of the MVP ([ADR 0005](adr/0005-realtime-session.md)).
 
-- Single ASGI entry: HTTP → Django; WebSocket → authenticated router → room consumers.
-- **Auth**: client completes JWT validation before joining room groups (see [messaging.md](messaging.md)).
-- **Scale-out**: Redis channel layer so multiple Uvicorn/Daphne workers see the same rooms.
+### 3. Web client (`client/`)
 
-### 4. Web client (`client/`)
-
-- **Routes**: `/login`, `/register`, `/` → inbox, `/c/[roomId]` → conversation.
-- **State**: TanStack Query for lists/history; WebSocket for incremental events.
-- **No third-party analytics** in client dependencies by policy.
-- **When**: after the server API for that screen exists.
-
-### 5. Ops (existing, trimmed over time)
-
-- **Django Admin**: optional internal tool; same user table, staff flag.
-- **Celery**: keep for future background work (attachment virus scan, exports); not required for MVP chat delivery.
+- **Routes**: `/login`, `/register`, `/` inbox, `/c/[roomId]` conversation.
+- **Auth**: Next.js Route Handlers proxy the identity API. Access token in memory. Refresh token in an httpOnly cookie ([ADR 0004](adr/0004-browser-token-storage.md)).
+- **No third-party analytics**.
 
 ## Trust boundaries
 
@@ -114,35 +95,30 @@ Current work is this API. Client features wait until the API for that slice exis
 sequenceDiagram
   participant B as Browser
   participant N as Next.js
-  participant A as Django API
-  participant W as WebSocket consumer
+  participant A as NestJS API
   participant D as PostgreSQL
 
   B->>N: Page load
   N->>A: POST /api/auth/login/
-  A->>D: Verify username/password
+  A->>D: Verify username and password hash
   A-->>N: access + refresh JWT
-  N->>W: Connect + auth handshake
-  W->>W: Validate JWT
-  B->>N: Send message
-  N->>W: message.send (client_id)
-  W->>D: Insert Message
-  W-->>N: message.ack
-  W-->>N: message.new (other members)
+  N-->>B: access in memory, refresh in httpOnly cookie
 ```
 
 1. **Browser ↔ Next.js**: XSS is the main risk. Access JWT stays in memory. Refresh JWT is an `httpOnly` cookie set by a Next.js Route Handler ([ADR 0004](adr/0004-browser-token-storage.md)). Never use `localStorage` for tokens.
-2. **Next.js ↔ Django**: HTTPS only in production; CORS restricted to the client origin; rate limits on login and send.
-3. **WebSocket**: treat like API — same user identity, room authorization on subscribe and on each send.
-4. **Logs**: no message body in application logs; request IDs only.
+2. **Next.js ↔ API**: HTTPS only in production; CORS restricted to the client origin.
+3. **WebSocket**: same user identity; room membership is checked on each send and on each `message.new` delivery.
+4. **Logs**: no message body, no JWT, no passwords.
 
 ## Data and privacy posture
 
-- **Stored**: username, password hash, room metadata, message text (and later attachments), membership, timestamps.
-- **Not stored by default**: email, phone, IP-based analytics, advertising ids, read receipts, typing indicators, “last seen”.
+- **Stored now**: username, password hash, refresh-token ids, expiry, and revoke reason, timestamps.
+- **Encryption**: TLS in production; no application-level encryption at rest; **not** end-to-end encrypted ([ADR 0009](adr/0009-encryption-and-threat-model.md)).
+- **Stored now for chat**: room metadata, message text, membership.
+- **Not stored**: email, phone, IP-based analytics, advertising ids, read receipts, typing indicators, “last seen”.
 - **Retention (MVP)**: no message edit or delete, no room delete, no account erasure. Deactivation keeps message history ([ADR 0006](adr/0006-identity-and-retention.md)).
 
-## Reliability patterns
+## Reliability patterns (chat)
 
 | Concern | Approach |
 | --- | --- |
@@ -158,38 +134,29 @@ sequenceDiagram
 flowchart LR
   LB[Reverse proxy TLS]
   FE[Next.js standalone]
-  ASGI[ASGI workers Channels]
+  API[NestJS API]
   PG[(PostgreSQL)]
-  RD[(Redis)]
 
   LB --> FE
-  LB --> ASGI
-  ASGI --> PG
-  ASGI --> RD
-  FE --> LB
+  LB --> API
+  API --> PG
 ```
 
-- Terminate TLS at Traefik/nginx (existing `server/compose/production`).
-- Run ASGI with WebSocket support (Uvicorn workers + Channels).
-- Next.js served separately or behind same proxy under `/` with `/api` and `/ws` to Django.
+Terminate TLS at the proxy. Next.js and the API are separate processes. Add Redis beside PostgreSQL when more than one API instance must share `message.new` fan-out.
 
-## Evolution from current repo
-
-The repository already contains a **cookiecutter-django** backend at `server/` (DRF, Redis, Celery, stub WebSocket). Planned alignment work:
-
-1. Add **Channels**, **simplejwt**, and **`apps.chat`**.
-2. Switch product auth to **JWT username/password**; strip mandatory email from signup flows used by the API.
-3. Keep the Next.js app at **`client/`** per [client.md](client.md). Build it after the API.
-4. Point humans at **`docs/getting-started.md`** instead of legacy template README flows.
+Local development can run the same three processes with the root `docker-compose.yml`: Postgres, the NestJS API, and the Next.js client. That Compose file is for local use. It is not the production TLS topology.
 
 ## Architecture decision records
 
 | ADR | Title |
 | --- | --- |
-| [0001](adr/0001-monorepo-and-stack.md) | Monorepo, Django + Next.js split |
+| [0001](adr/0001-monorepo-and-stack.md) | Monorepo. Backend stack superseded by 0008 |
 | [0002](adr/0002-jwt-username-auth.md) | JWT, username-only identity |
 | [0003](adr/0003-client-ui-stack.md) | Next.js App Router, shadcn/ui |
 | [0004](adr/0004-browser-token-storage.md) | Access token in memory, refresh in httpOnly cookie |
 | [0005](adr/0005-realtime-session.md) | One multiplexed WebSocket and send contract |
 | [0006](adr/0006-identity-and-retention.md) | Username rules, JWT lifetimes, MVP retention |
-| [0007](adr/0007-modular-monolith.md) | Modular monolith server; UI tree is `client/` |
+| [0007](adr/0007-modular-monolith.md) | UI tree is `client/`. Server layout superseded by 0008 |
+| [0008](adr/0008-nestjs-ddd.md) | NestJS, DDD, layered architecture |
+| [0009](adr/0009-encryption-and-threat-model.md) | Encryption posture and MVP threat model |
+| [0010](adr/0010-session-reuse-and-auth-abuse.md) | Refresh reuse detection and auth abuse controls |

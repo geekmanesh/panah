@@ -7,53 +7,65 @@ Instructions for coding agents working in this repository.
 | Field | Value |
 | --- | --- |
 | **Product** | Private chat (DM + groups), minimal tracking, no email/phone |
-| **Backend** | Django 6 modular monolith (DRF + Channels) — `server/` |
-| **Client** | Next.js App Router + shadcn/ui — `client/` (after the API) |
-| **Auth** | Username + password, **JWT** (simplejwt) |
-| **Data** | PostgreSQL + Redis (channel layer) |
+| **Backend** | NestJS modular monolith, DDD + layered architecture — `server/` |
+| **Client** | Next.js App Router + shadcn/ui — `client/` |
+| **Auth** | Username + password, **JWT** (access 15m, refresh 7d, rotated and revoked) |
+| **Data** | PostgreSQL. Redis is reserved for multi-instance `message.new` fan-out |
 | **Stance** | **Security-first** |
 
-Canonical design: [`docs/architecture.md`](docs/architecture.md) and [`docs/project-structure.md`](docs/project-structure.md).
+Canonical design: [`docs/architecture.md`](docs/architecture.md) and [`docs/project-structure.md`](docs/project-structure.md). Backend decision: [ADR 0008](docs/adr/0008-nestjs-ddd.md).
 
 ## Repository map
 
 | Path | Purpose |
 | --- | --- |
-| `server/apps/users/` | Identity module. Other modules call `public.py`, not `models` |
-| `server/apps/chat/` | Chat module: rooms, messages, WebSocket consumers |
-| `server/config/` | Composition root: settings, URLs, ASGI, API router |
-| `client/` | Next.js client per `docs/client.md` — after the API |
+| `server/src/identity/` | Identity module. Other modules call `GetActiveUser`, not TypeORM records. Public session read is `GET /api/users/me/` |
+| `server/src/chat/` | Chat rooms, membership, messages, REST, and `/ws/chat/` |
+| `server/src/health/` | Public health check; succeeds only when PostgreSQL answers |
+| `server/src/app.module.ts` | Composition root |
+| `client/` | Next.js client per `docs/client.md`. Auth proxy paths and `DJANGO_API_URL` stay the same |
+| `docker-compose.yml` | Local Postgres, API, client, and the `test` profile |
 | `docs/` | Product and engineering truth |
 
-Legacy cookiecutter **Django templates** and **allauth email flows** are not the Panah product path.
+Chat REST and the WebSocket gateway are mounted. Do not add chat inside the identity module. Every chat read and write still requires room membership.
 
 ## Security-first rules
 
-1. **Secrets** — Never commit credentials; use `.envs/` and env templates only.
-2. **Chat AuthZ** — Every message and history query requires **room membership**.
+1. **Secrets** — Never commit credentials; use `server/.env` (from `.env.example`) only.
+2. **Chat AuthZ** — Every message and history query requires **room membership** once chat exists.
 3. **JWT** — No logging tokens; short access TTL; document changes in `docs/security.md`.
-4. **WebSocket** — Authenticate before joining groups; WSS in production.
+4. **WebSocket** — Authenticate before any room traffic; WSS in production. Membership is loaded from the database on send and fan-out.
 5. **Privacy** — No analytics SDKs; no message bodies in logs.
 6. **Dependencies** — Justify new packages; pin versions.
 7. **Failures** — Auth failures fail closed.
 
+## Layer rules
+
+Inside a NestJS module:
+
+- **Domain** has no Nest, TypeORM, or HTTP imports.
+- **Application** use cases depend on domain types and ports.
+- **Infrastructure** implements ports (TypeORM, Argon2, JWT).
+- **Presentation** maps HTTP to use cases.
+- Cross-module reads go through an exported application query. Do not import another module’s `*.record.ts`.
+
 ## Implementation order (recommended)
 
-Current work is the **server API**. The client comes after the API for that slice exists ([ADR 0007](docs/adr/0007-modular-monolith.md)).
+Current work is the **server API**. Leave `client/` auth integration alone unless the human asks to change it ([ADR 0008](docs/adr/0008-nestjs-ddd.md)).
 
-1. JWT register/login + user model without required email (API)
-2. `apps.chat` models and migrations
-3. Channels + Redis + room consumer + `message.send` path
-4. REST room list + history
-5. Tests for non-member access and idempotent `client_id`
-6. `client/` auth + inbox + single room view
+1. JWT register/login + `User` entity without email — done
+2. Chat module: room, membership, message entities and use cases — done
+3. REST room list + history — done
+4. WebSocket gateway for `message.send` — done for one API process
+5. Tests for non-member access and idempotent `client_id` — done
+6. Client inbox + single room view, after that API exists
 
 ## Working conventions
 
-- **Minimal diffs**; match existing `server/` style (ruff, pytest, uv).
+- **Minimal diffs**; match existing `server/` TypeScript style.
 - **Docs** — Update `docs/` when changing auth, WS protocol, or layout.
-- **Do not commit or push** unless the human asks.
-- **Tests** — Add for auth and permission bugs before cosmetic UI.
+- **Commit after each completed feature.** Use Conventional Commits, split unrelated domains, and do not push unless the human asks.
+- **Tests** — Add for auth and permission bugs before cosmetic UI. From `server/`: `npm test` and `npm run test:e2e`.
 
 ## Key documents
 
@@ -63,5 +75,5 @@ Current work is the **server API**. The client comes after the API for that slic
 | Schema | `docs/data-model.md` |
 | UI | `docs/client.md` |
 | Security | `docs/security.md` |
-| Locked product choices | `docs/adr/` (0001–0007) |
+| Locked product choices | `docs/adr/` (0001–0008; backend stack is 0008) |
 | Milestones | `docs/roadmap.md` |
