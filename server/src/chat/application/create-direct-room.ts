@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { GetActiveUser } from "../../identity/application/get-active-user";
 import {
+  DirectRoomConflictError,
   DirectRoomSelfError,
   RoomLimitError,
   UserUnavailableError,
@@ -43,7 +44,18 @@ export class CreateDirectRoom {
       throw new RoomLimitError();
     }
     const room = Room.createDirect(randomUUID(), actor.id, peer.id, new Date());
-    await this.rooms.save(room);
+    try {
+      await this.rooms.save(room);
+    } catch (error) {
+      if (!(error instanceof DirectRoomConflictError)) {
+        throw error;
+      }
+      const raced = await this.rooms.findDirectByKey(directKey(actor.id, peer.id));
+      if (!raced) {
+        throw error;
+      }
+      return { id: raced.id, kind: "direct", title: peer.username };
+    }
     return { id: room.id, kind: "direct", title: peer.username };
   }
 }

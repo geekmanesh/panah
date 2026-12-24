@@ -73,6 +73,6 @@ import { UsersController } from "./presentation/users.controller";
       inject: [UserRepository],
     },
   ],
-  exports: [GetActiveUser, IdentityHttpErrorMapper],
+  exports: [GetActiveUser, IdentityHttpErrorMapper, JwtAuthGuard, JwtTokenCodec],
 })
 export class IdentityModule {}

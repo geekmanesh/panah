@@ -4,6 +4,9 @@ import { config as loadEnv } from "dotenv";
 
 import { AppConfigModule } from "./config/config.module";
 import { readConfig } from "./config/configuration";
+import { ChatHttpErrorMapper } from "./chat/presentation/chat-error.mapper";
+import { ChatModule } from "./chat/chat.module";
+import { InitChat1734450000003 } from "./chat/infrastructure/persistence/init-chat.migration";
 import { HealthModule } from "./health/health.module";
 import { IdentityHttpErrorMapper } from "./identity/presentation/identity-error.filter";
 import { IdentityModule } from "./identity/identity.module";
@@ -34,6 +37,7 @@ loadEnv();
             InitIdentity1734450000000,
             AddRefreshRevokeReason1734450000001,
             HardenIdentitySchema1734450000002,
+            InitChat1734450000003,
           ],
           migrationsRun: config.migrationsRun,
           synchronize: false,
@@ -48,14 +52,15 @@ loadEnv();
       },
     }),
     IdentityModule,
+    ChatModule,
     HealthModule,
   ],
   providers: [
     { provide: AUTH_RATE_LIMITER, useFactory: () => new AuthRateLimiter() },
     {
       provide: HTTP_ERROR_MAPPERS,
-      useFactory: (identity: IdentityHttpErrorMapper) => [identity],
-      inject: [IdentityHttpErrorMapper],
+      useFactory: (identity: IdentityHttpErrorMapper, chat: ChatHttpErrorMapper) => [identity, chat],
+      inject: [IdentityHttpErrorMapper, ChatHttpErrorMapper],
     },
     HttpErrorFilter,
   ],

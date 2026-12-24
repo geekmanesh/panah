@@ -40,6 +40,13 @@ export class UserUnavailableError extends Error {
   }
 }
 
+export class DirectRoomConflictError extends Error {
+  constructor() {
+    super("Direct room already exists");
+    this.name = "DirectRoomConflictError";
+  }
+}
+
 export class DirectRoomSelfError extends Error {
   constructor() {
     super("Cannot create a direct room with yourself.");

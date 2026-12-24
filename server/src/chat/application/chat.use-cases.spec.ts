@@ -6,6 +6,7 @@ import { UserRepository } from "../../identity/domain/user.repository";
 import { Username } from "../../identity/domain/username";
 import { HistoryQuery, MessageRepository } from "../domain/message.repository";
 import { Message } from "../domain/message";
+import { MessageSendStore, PersistSendInput, PersistSendResult } from "../domain/message-send.store";
 import {
   InvalidClientIdError,
   MembershipChangeDeniedError,
@@ -121,6 +122,39 @@ class MemoryMessages extends MessageRepository {
   }
 }
 
+class MemorySends extends MessageSendStore {
+  constructor(
+    private readonly rooms: MemoryRooms,
+    private readonly messages: MemoryMessages,
+  ) {
+    super();
+  }
+
+  async persistNew(input: PersistSendInput): Promise<PersistSendResult> {
+    const existing = await this.messages.findBySenderAndClientId(input.senderId, input.clientId);
+    if (existing) {
+      return { message: existing, duplicate: true };
+    }
+    const room = await this.rooms.findById(input.roomId);
+    if (!room) {
+      throw new Error("missing room");
+    }
+    const sequence = room.allocateSequence();
+    const message = Message.create({
+      id: input.messageId,
+      roomId: input.roomId,
+      senderId: input.senderId,
+      sequence,
+      clientId: input.clientId,
+      body: input.body,
+      createdAt: input.createdAt,
+    });
+    await this.rooms.save(room);
+    await this.messages.insert(message);
+    return { message, duplicate: false };
+  }
+}
+
 class AllowAllSends extends SendRateLimiter {
   consume(): boolean {
     return true;
@@ -151,7 +185,7 @@ function build() {
     createDirect: new CreateDirectRoom(rooms, activeUsers),
     createGroup: new CreateGroupRoom(rooms, activeUsers),
     addMember: new AddMember(rooms, activeUsers),
-    send: new SendMessage(rooms, messages, activeUsers, new AllowAllSends()),
+    send: new SendMessage(rooms, messages, new MemorySends(rooms, messages), activeUsers, new AllowAllSends()),
     listRooms: new ListRooms(rooms, activeUsers),
     listMessages: new ListMessages(rooms, messages, activeUsers),
   };

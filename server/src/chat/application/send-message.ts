@@ -4,6 +4,7 @@ import { GetActiveUser } from "../../identity/application/get-active-user";
 import { MessageRepository } from "../domain/message.repository";
 import { Message } from "../domain/message";
 import { MessageBody } from "../domain/message-body";
+import { MessageSendStore } from "../domain/message-send.store";
 import {
   InvalidClientIdError,
   InvalidMessageBodyError,
@@ -30,6 +31,7 @@ export class SendMessage {
   constructor(
     private readonly rooms: RoomRepository,
     private readonly messages: MessageRepository,
+    private readonly sends: MessageSendStore,
     private readonly users: GetActiveUser,
     private readonly limiter: SendRateLimiter,
   ) {}
@@ -63,19 +65,18 @@ export class SendMessage {
     if (!this.limiter.consume(actor.id)) {
       throw new SendRateLimitedError();
     }
-    const sequence = room.allocateSequence();
-    const message = Message.create({
-      id: randomUUID(),
+    const persisted = await this.sends.persistNew({
       roomId: room.id,
       senderId: actor.id,
-      sequence,
       clientId,
       body: body.value,
+      messageId: randomUUID(),
       createdAt: new Date(),
     });
-    await this.rooms.save(room);
-    await this.messages.insert(message);
-    return this.toSent(message, actor.username, false);
+    if (persisted.message.roomId !== room.id) {
+      throw new InvalidClientIdError();
+    }
+    return this.toSent(persisted.message, actor.username, persisted.duplicate);
   }
 
   private toSent(message: Message, username: string, duplicate: boolean): SentMessage {

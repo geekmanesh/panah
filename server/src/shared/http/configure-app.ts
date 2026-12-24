@@ -69,6 +69,8 @@ export function configureApp(app: INestApplication, config: AppConfig): void {
   app.use(authRateLimit(limiter));
   app.setGlobalPrefix("api");
   app.enableCors({ origin: config.corsOrigin, credentials: true });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+  );
   app.useGlobalFilters(app.get(HttpErrorFilter));
 }

@@ -36,7 +36,9 @@ describe("auth HTTP", () => {
 
   beforeEach(async () => {
     const dataSource = app.get(DataSource);
-    await dataSource.query("TRUNCATE refresh_tokens, users RESTART IDENTITY CASCADE");
+    await dataSource.query(
+      "TRUNCATE messages, room_members, rooms, refresh_tokens, users RESTART IDENTITY CASCADE",
+    );
     app.get<AuthRateLimiter>(AUTH_RATE_LIMITER).reset();
   });
 

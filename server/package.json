@@ -10,7 +10,7 @@
     "start:dev": "nest start --watch",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest --config jest.config.cjs",
-    "test:e2e": "node --require ts-node/register --test test/auth.e2e-spec.ts"
+    "test:e2e": "node --require ts-node/register --test --test-concurrency=1 test/auth.e2e-spec.ts test/chat.e2e-spec.ts"
   },
   "engines": {
     "node": ">=22"
