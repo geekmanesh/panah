@@ -45,7 +45,7 @@ Stop any other Postgres already bound to port 5432, including `server/docker-com
 
 ## Try it
 
-Register two users in the browser at http://localhost:3000/register, then sign in at http://localhost:3000/login. The inbox can list rooms. The conversation page is still a stub; send and history are available on the API.
+Register two users in the browser at http://localhost:3000/register, then sign in at http://localhost:3000/login. Use **New** to open a direct chat or a group, then send messages in the conversation view. Live delivery uses the chat WebSocket; history loads over REST.
 
 Or run the smoke check against the running API:
 

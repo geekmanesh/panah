@@ -49,7 +49,7 @@ flowchart TB
 | Client | **Next.js** (App Router) + **TypeScript** | `client/`. Auth proxies unchanged |
 | UI kit | **Tailwind CSS** + **shadcn/ui** | |
 | Client data | **TanStack Query** | REST caching, retries, pagination |
-| Live client | **Native WebSocket** | Server gateway exists; client `lib/ws` is not built yet |
+| Live client | **Native WebSocket** | `client/src/lib/ws` — one socket per tab |
 | Packaging | **npm** | Pinned versions in `server/package-lock.json` |
 | Local DB | **Docker Compose** | `server/docker-compose.yml` |
 | Server shape | **Modular monolith** | One NestJS process ([ADR 0008](adr/0008-nestjs-ddd.md)) |

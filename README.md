@@ -2,7 +2,7 @@
 
 Private chat for a small team: direct messages and groups, username and password only, no email or phone, minimal tracking.
 
-The API is a NestJS modular monolith under `server/` ([ADR 0008](docs/adr/0008-nestjs-ddd.md)). The product UI is a Next.js app under `client/`. The API covers identity, chat REST, and the chat WebSocket. The Next.js chat UI is not built yet. The Next.js auth proxies are unchanged.
+The API is a NestJS modular monolith under `server/` ([ADR 0008](docs/adr/0008-nestjs-ddd.md)). The product UI is a Next.js app under `client/`. The API covers identity, chat REST, and the chat WebSocket. The Next.js app includes login, inbox, and live conversations. The Next.js auth proxies keep the same paths and cookie contract.
 
 ## Run locally
 

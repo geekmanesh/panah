@@ -1,6 +1,6 @@
 # Client
 
-Panah’s UI is a **Next.js** application in `client/`, speaking to the NestJS API over **REST** and **WebSocket**. The server gateway is live; the client socket helper is not built yet. This stack was chosen for maintainability, typing, and a clean default look without a heavy custom design system. Product work here starts after the server API for that slice exists ([ADR 0008](adr/0008-nestjs-ddd.md)). The auth Route Handlers and `DJANGO_API_URL` name are unchanged; that variable is the API base URL.
+Panah’s UI is a **Next.js** application in `client/`, speaking to the NestJS API over **REST** and **WebSocket**. The inbox, conversation view, and `lib/ws` helper are live. This stack was chosen for maintainability, typing, and a clean default look without a heavy custom design system. Product work here starts after the server API for that slice exists ([ADR 0008](adr/0008-nestjs-ddd.md)). The auth Route Handlers and `DJANGO_API_URL` name are unchanged; that variable is the API base URL.
 
 ## Stack
 
@@ -85,8 +85,11 @@ Feature modules: `auth.ts`, `rooms.ts`, `messages.ts`.
 ## Component guidelines
 
 - **`components/ui/`**: only shadcn-generated primitives; do not add business logic.
-- **`components/chat/`**: product behavior; may use hooks `useRoom`, `useChatSocket`.
+- **`components/chat/`**: product behavior. Session and socket state live in `lib/` stores and small hooks.
+- **`lib/api/`**: REST helpers and generic error parsing.
+- **`lib/ws/`**: one multiplexed socket per tab, auth frame, ping, reconnect, and send acks.
 - Prefer **server components** for static shells; mark interactive chat panes `"use client"`.
+- Next.js sends CSP, frame denial, and related browser headers from `next.config.ts`.
 
 ## Dependency policy (privacy)
 

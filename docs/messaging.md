@@ -1,6 +1,6 @@
 # Messaging
 
-How live and historical messages flow between **Next.js**, the **NestJS REST API**, and the **NestJS WebSocket gateway**. Chat REST routes and the WebSocket gateway are implemented. The client inbox is not.
+How live and historical messages flow between **Next.js**, the **NestJS REST API**, and the **NestJS WebSocket gateway**. Chat REST routes, the WebSocket gateway, and the Next.js inbox and conversation view are implemented.
 
 ## Channels
 
