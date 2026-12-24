@@ -2,6 +2,8 @@
 
 Panah is a chat product in a **privacy-sensitive** space. Security and authorization are part of the feature set, not an afterthought.
 
+This document describes **implemented** identity controls and chat authorization in the application layer. Chat REST and WebSocket adapters are not built yet.
+
 ## Identity and access (decided)
 
 | Topic | Decision |
@@ -10,17 +12,20 @@ Panah is a chat product in a **privacy-sensitive** space. Security and authoriza
 | **Token model** | **JWT** signed in the NestJS identity module ([ADR 0008](adr/0008-nestjs-ddd.md)) |
 | **Access token** | **15 minutes**; sent as `Authorization: Bearer`; memory only ([ADR 0004](adr/0004-browser-token-storage.md)) |
 | **Refresh token** | **7 days**; rotated on every use; revoked on logout (`refresh_tokens.revoked_at`) |
-| **Password storage** | **Argon2id** |
-| **Authorization** | **Room membership** once chat exists; default deny on all chat resources |
+| **Reuse detection** | Presenting a **rotated** refresh token revokes that user’s remaining refresh tokens ([ADR 0010](adr/0010-session-reuse-and-auth-abuse.md)) |
+| **Password storage** | **Argon2id** (library defaults: 64 MiB memory, time cost 3, parallelism 4) |
+| **Authorization** | **Room membership** on every chat read and write; missing rooms and non-members share one denial |
 | **MFA** | Not in MVP |
 | **Admin** | No staff UI in this slice |
 
 ### Registration and login rules
 
-- Usernames: `^[a-z0-9_]{3,32}$`, stored lowercase, unique ([ADR 0006](adr/0006-identity-and-retention.md)).
+- Usernames: `^[a-z0-9-]{3,32}$`, stored lowercase, unique ([ADR 0006](adr/0006-identity-and-retention.md)). Letters, digits, and hyphen only.
 - Passwords: length 8–128, not entirely numeric, not a common password, not similar to the username, Argon2id.
 - No email verification. Registration collects username and password only.
 - Login failure text is always “Invalid credentials”.
+- Login always verifies a password hash, including unknown users.
+- `POST /api/auth/login/` and `POST /api/auth/register/` are rate-limited per client IP ([ADR 0010](adr/0010-session-reuse-and-auth-abuse.md)).
 
 ### JWT claims (minimal)
 
@@ -30,9 +35,23 @@ Include only what the client needs:
 - `exp`, `iat`, `jti`
 - `token_use`: `access` or `refresh` (the two tokens are not interchangeable)
 
-Do **not** embed roles in JWT for chat; load membership from DB per request/consumer.
+Tokens are signed and verified as **HS256** only. Do **not** embed roles in JWT for chat; load membership from DB per request/consumer.
 
-### WebSocket authentication
+Access-token guards reject missing or inactive users. `GET /api/users/me/` returns `{ "username" }` only.
+
+### Session lifecycle
+
+1. Register or login issues an access JWT and a refresh JWT. The refresh `jti` is stored.
+2. Refresh verifies the JWT, requires an unrevoked unexpired row, marks that row `rotated`, and issues a new pair.
+3. Reuse of a rotated refresh token revokes every remaining refresh token for that user.
+4. Logout requires a valid access token and a matching refresh token, then marks that refresh token `logout`.
+5. A deactivated user (`is_active` false) cannot log in, refresh, or call authenticated routes.
+
+A stolen access token remains usable until it expires, unless the account is deactivated.
+
+### WebSocket authentication (planned)
+
+Not implemented. When the gateway exists:
 
 1. JWT validated on `auth` message (signature, expiry, user active).
 2. Close connection on failure; no anonymous subscribe to rooms.
@@ -42,37 +61,58 @@ Preferred transport: **WSS** behind TLS-terminated proxy.
 
 ## Threat model
 
+See [ADR 0009](adr/0009-encryption-and-threat-model.md) for who can read which asset.
+
 ### Assets
 
-- Password hashes and refresh tokens
-- Message plaintext in PostgreSQL
-- JWT signing key (`SECRET_KEY` / dedicated signing key)
+- Password hashes and refresh-token ids
+- Future message plaintext in PostgreSQL
+- JWT signing key (`JWT_SECRET`)
 - Room membership (who talks to whom — metadata sensitive)
+
+### Trust boundaries
+
+1. Browser ↔ Next.js: XSS can steal the in-memory access token. The refresh token stays in an `httpOnly` cookie.
+2. Next.js ↔ API: production HTTPS; CORS limited to the client origin.
+3. API ↔ PostgreSQL: the API and DB administrators can read stored secrets and future messages.
+4. Operator / host: backups and disk access are sensitive.
 
 ### Adversaries
 
-- Network attackers (MITM) — mitigated with TLS
-- Authenticated users seeking other users’ rooms or history
-- Automated credential stuffing
-- XSS stealing tokens from browser
+- Network attackers (MITM) — mitigated with TLS in production
+- Authenticated users seeking other users’ rooms or history — membership checks in chat use cases
+- Automated credential stuffing — login/register rate limits; generic login errors
+- XSS stealing tokens from the browser — memory access token, httpOnly refresh cookie
+- Refresh-token thief — rotation plus family revocation on reuse
+
+### Encryption posture
+
+| Layer | MVP status |
+| --- | --- |
+| In transit | TLS at the production proxy; local HTTP allowed |
+| At rest | Operator disk/backup encryption only; application does not encrypt rows |
+| End-to-end | **Not provided.** The server can read future messages ([ADR 0009](adr/0009-encryption-and-threat-model.md)) |
 
 ### Out of scope (initial release)
 
 - Formal penetration test, SOC2
-- E2E encryption (messages are server-readable for MVP; document clearly)
+- E2E encryption
+- Password reset (no email or phone channel)
+- Multi-instance shared rate limiting
 
 ## Secure development practices
 
 | Topic | Policy |
 | --- | --- |
-| Secrets | `SECRET_KEY`, DB passwords, JWT signing — env only |
+| Secrets | `JWT_SECRET`, DB passwords — env only |
 | CORS | Allow only the client origin (`http://localhost:3000` dev) |
-| CSRF | Less relevant for Bearer JWT from SPA; required if refresh in cookie + same-site |
-| Headers | `SECURE_*`, CSP on Next.js; restrict `connect-src` to API/WS |
+| CSRF | Refresh cookie is `SameSite=Lax`; browser refresh goes through the Next.js Route Handler |
+| Headers | API sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`. CSP belongs on Next.js; HSTS belongs on the TLS proxy |
+| Body size | JSON bodies limited to 16 KiB |
 | SQL | ORM only |
-| Rate limit | Login, register, `message.send` |
+| Rate limit | Login 20 / 15 min / IP; register 10 / hour / IP. Chat send limits land with chat |
 | Errors | Generic to client; detailed in server logs without content |
-| Dependencies | Pin in `server/package.json` and `client/package-lock.json`; review JWT updates |
+| Dependencies | Pin in `server/package.json`; review JWT updates |
 
 ## Privacy (minimal tracking)
 
@@ -93,7 +133,7 @@ Preferred transport: **WSS** behind TLS-terminated proxy.
 
 Human review before merge when changing:
 
-- JWT settings, TTL, rotation, blacklist
+- JWT settings, TTL, rotation, reuse detection
 - WebSocket auth handshake
 - Membership or permission classes
 - CORS, CSRF, cookie flags
@@ -102,9 +142,17 @@ Human review before merge when changing:
 
 ## Incident response
 
-1. Rotate `SECRET_KEY` / JWT signing key (invalidates all tokens — planned maintenance).
-2. Invalidate refresh tokens if compromise suspected.
+1. Rotate `JWT_SECRET` (invalidates all tokens — planned maintenance).
+2. Revoke refresh tokens if compromise suspected.
 3. Notify internal team; record post-mortem in tracker.
+
+## Known limitations
+
+- Panah is not end-to-end encrypted.
+- Rate limits are in-memory and single-process.
+- Access tokens are not denylisted; deactivation is the immediate kill switch.
+- Health checks prove database connectivity with `SELECT 1`. They do not expose database errors.
+- Chat membership checks exist in application use cases. REST and WebSocket adapters do not expose them yet.
 
 ## References
 
@@ -114,3 +162,5 @@ Human review before merge when changing:
 - [ADR 0002](adr/0002-jwt-username-auth.md)
 - [ADR 0004](adr/0004-browser-token-storage.md)
 - [ADR 0006](adr/0006-identity-and-retention.md)
+- [ADR 0009](adr/0009-encryption-and-threat-model.md)
+- [ADR 0010](adr/0010-session-reuse-and-auth-abuse.md)

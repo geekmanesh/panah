@@ -33,7 +33,7 @@ flowchart TB
 ```
 
 - **Next.js** is the only user-facing UI (App Router).
-- **REST today** is signup, login, refresh, logout, and health.
+- **REST today** is signup, login, refresh, logout, current user, and health. Health returns `{ "status": "ok" }` only after `SELECT 1` succeeds.
 - **WebSockets** are the planned path for message fan-out ([ADR 0005](adr/0005-realtime-session.md)). The gateway is not built. Redis joins the diagram when chat lands.
 
 ## Stack (decided)
@@ -57,7 +57,7 @@ See [project-structure.md](project-structure.md) for directories and layer rules
 
 ## Server: modular monolith
 
-`server/` is one deployable. The identity module owns `users` and `refresh_tokens`. `app.module.ts` is the composition root: it connects PostgreSQL, runs migrations, and mounts HTTP adapters. It does not contain domain rules.
+`server/` is one deployable. The identity module owns `users` and `refresh_tokens`. `app.module.ts` is the composition root: it connects PostgreSQL with a bounded pool and statement timeout, runs migrations when `MIGRATIONS_RUN` is true, and mounts HTTP adapters. It does not contain domain rules.
 
 Modules do not import each other’s ORM records. A later chat module resolves a person through `GetActiveUser`. The Next.js program in `client/` is outside the monolith.
 
@@ -69,16 +69,18 @@ Modules do not import each other’s ORM records. A later chat module resolves a
 - **Use cases**: register, login, refresh (rotate), logout (revoke).
 - **JWT**: `user_id`, `exp`, `iat`, `jti`, `token_use`.
 
-### 2. Chat (not built)
+### 2. Chat (`src/chat/`)
 
-Planned module `src/chat/` with the same layers:
+Domain and application are implemented. Persistence, REST, and the WebSocket gateway are not mounted yet.
 
 | Piece | Responsibility |
 | --- | --- |
-| Domain | `Room`, `RoomMember`, `Message` |
-| Application | Create DM, add member, persist message, enforce caps |
-| Presentation | REST history and a WebSocket gateway |
-| Authorization | Room membership on every read and write |
+| Domain | `Room`, membership, `Message`, body/title/id rules |
+| Application | Create DM or group, add/remove members, send, list rooms, page history |
+| Presentation | REST history and a WebSocket gateway — not built |
+| Authorization | Room membership on every read and write; missing rooms and non-members share one denial |
+
+Send is idempotent on `(sender, client_id)`. Ordering uses a per-room `sequence`. A successful send means the message was accepted by the use case; it does not mean a recipient received it. Read receipts are out of the MVP ([ADR 0005](adr/0005-realtime-session.md)).
 
 ### 3. Web client (`client/`)
 
@@ -109,7 +111,8 @@ sequenceDiagram
 
 ## Data and privacy posture
 
-- **Stored now**: username, password hash, refresh-token ids and expiry, timestamps.
+- **Stored now**: username, password hash, refresh-token ids, expiry, and revoke reason, timestamps.
+- **Encryption**: TLS in production; no application-level encryption at rest; **not** end-to-end encrypted ([ADR 0009](adr/0009-encryption-and-threat-model.md)).
 - **Stored when chat exists**: room metadata, message text, membership.
 - **Not stored**: email, phone, IP-based analytics, advertising ids, read receipts, typing indicators, “last seen”.
 - **Retention (MVP)**: no message edit or delete, no room delete, no account erasure. Deactivation keeps message history ([ADR 0006](adr/0006-identity-and-retention.md)).
@@ -152,3 +155,5 @@ Add Redis beside PostgreSQL when the WebSocket gateway exists. Terminate TLS at 
 | [0006](adr/0006-identity-and-retention.md) | Username rules, JWT lifetimes, MVP retention |
 | [0007](adr/0007-modular-monolith.md) | UI tree is `client/`. Server layout superseded by 0008 |
 | [0008](adr/0008-nestjs-ddd.md) | NestJS, DDD, layered architecture |
+| [0009](adr/0009-encryption-and-threat-model.md) | Encryption posture and MVP threat model |
+| [0010](adr/0010-session-reuse-and-auth-abuse.md) | Refresh reuse detection and auth abuse controls |

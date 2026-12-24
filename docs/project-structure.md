@@ -8,7 +8,7 @@ Monorepo layout for Panah. **`server/` is a NestJS modular monolith** ([ADR 0008
 panah/
 ├── AGENTS.md
 ├── docs/
-│   ├── adr/                  # 0001–0008
+│   ├── adr/                  # 0001–0010
 │   ├── architecture.md
 │   ├── data-model.md
 │   ├── client.md
@@ -24,23 +24,27 @@ panah/
 │   │   ├── main.ts
 │   │   ├── app.module.ts     # composition root
 │   │   ├── config/           # env and AppConfig
-│   │   ├── health/
-│   │   ├── shared/http/      # exception filter
-│   │   └── identity/
-│   │       ├── domain/           # User, Username, ports, errors
-│   │       ├── application/      # register, login, refresh, logout
-│   │       ├── infrastructure/   # TypeORM, Argon2, JWT
-│   │       └── presentation/     # auth controller and JWT guard
+│   │   ├── health/               # DB-aware GET /api/health/
+│   │   ├── shared/http/      # exception filter, headers, auth rate limit
+│   │   ├── identity/
+│   │   │   ├── domain/           # User, Username, ports, errors
+│   │   │   ├── application/      # register, login, refresh, logout
+│   │   │   ├── infrastructure/   # TypeORM, Argon2, JWT
+│   │   │   └── presentation/     # auth/users controllers, JWT guard, identity errors
+│   │   └── chat/
+│   │       ├── domain/           # Room, Message, ports, errors
+│   │       └── application/      # DM, group, membership, send, history
 │   ├── test/                 # HTTP tests
 │   ├── docker-compose.yml    # Postgres
 │   ├── .env.example
 │   └── package.json
 │
+├── bruno/                    # Bruno collection for identity HTTP
 └── client/                   # Next.js web app
     └── src/
 ```
 
-Chat will be `server/src/chat/` with the same four layers. It is not in the tree yet.
+Chat domain and application live in `server/src/chat/`. Infrastructure and presentation are not built yet, and `ChatModule` is not mounted in `app.module.ts`.
 
 ## Layer rules
 
@@ -64,6 +68,7 @@ Other modules call **`GetActiveUser`**, which `IdentityModule` exports. They do 
 | `POST` | `/api/auth/login/` | Public |
 | `POST` | `/api/auth/refresh/` | Public (refresh token in body) |
 | `POST` | `/api/auth/logout/` | Bearer access token |
+| `GET` | `/api/users/me/` | Bearer access token |
 
 Trailing slashes are accepted. The client proxies already send them.
 
@@ -75,9 +80,11 @@ The client layout is described in [client.md](client.md). Do not rename its auth
 
 | Concern | Location |
 | --- | --- |
-| CORS | `CORS_ORIGIN` in `main.ts` (default `http://localhost:3000`) |
+| CORS | `CORS_ORIGIN` (default `http://localhost:3000`) |
 | Secrets | `server/.env`, never committed. Template: `server/.env.example` |
-| Migrations | `identity/infrastructure/persistence/init-identity.migration.ts`, run on startup |
+| Database pool | `POSTGRES_POOL_SIZE`, connection timeout, statement timeout |
+| Migrations | identity persistence migrations, run on startup unless `MIGRATIONS_RUN=false` |
+| Health | `GET /api/health/` runs `SELECT 1` |
 | i18n | English first |
 
 ## Naming conventions

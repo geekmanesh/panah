@@ -12,7 +12,7 @@ Accepted — December 2026
 
 ### Identity
 
-- Usernames match **`^[a-z0-9_]{3,32}$`**, stored **lowercase**, unique.
+- Usernames match **`^[a-z0-9-]{3,32}$`**, stored **lowercase**, unique. Letters, digits, and hyphen only.
 - Registration is **username + password** only. The API does **not** collect email, phone, or display name.
 - **Product registration is username + password on the NestJS identity module.** The API does not collect email.
 - **User primary key** is an integer identity column. Clients address people by **username**. Do not switch `User` to UUID.
@@ -23,7 +23,7 @@ Accepted — December 2026
 ### Tokens
 
 - Access JWT lifetime: **15 minutes**.
-- Refresh JWT lifetime: **7 days**, **rotated on every use**, **blacklisted on logout** (`token_blacklist` on).
+- Refresh JWT lifetime: **7 days**, **rotated on every use**, revoked on logout (`refresh_tokens.revoked_at`). Reuse of a rotated token is handled in [ADR 0010](0010-session-reuse-and-auth-abuse.md).
 - JWT claims: `user_id`, `exp`, `iat`, `jti`, and `token_use` (`access` or `refresh`). No chat roles. Membership is loaded from the database.
 
 ### Direct rooms
@@ -41,4 +41,4 @@ Accepted — December 2026
 
 - **Positive**: Integer user ids and username rules stay stable across the NestJS identity table.
 - **Negative**: Integer user ids exist in the database. Do not put them in logs or public URLs; use username and room/message UUIDs.
-- **Follow-up**: Chat tables are not created yet. Add them in the chat module without changing the user primary key.
+- **Follow-up**: Chat tables are not created yet. Add them in the chat module without changing the user primary key. Identity tables enforce the username pattern and refresh-token revoke reasons in PostgreSQL.

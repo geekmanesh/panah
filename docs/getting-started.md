@@ -1,6 +1,6 @@
 # Getting started
 
-Panah is a **monorepo**: a NestJS modular monolith in `server/`, and a Next.js client in `client/`. The API slice that exists today is identity: register, login, refresh, logout, and the `User` entity ([ADR 0008](adr/0008-nestjs-ddd.md)).
+Panah is a **monorepo**: a NestJS modular monolith in `server/`, and a Next.js client in `client/`. The HTTP API slice that exists today is identity: register, login, refresh, logout, current user, and health ([ADR 0008](adr/0008-nestjs-ddd.md)). Chat domain and application use cases are in `server/src/chat/` and are not exposed over HTTP yet.
 
 ## Prerequisites
 
@@ -28,7 +28,7 @@ npm install
 npm run start:dev
 ```
 
-The API listens on port **8000**. On startup, TypeORM runs the identity migration (`users`, `refresh_tokens`). `synchronize` is off.
+The API listens on port **8000**. On startup, TypeORM runs the identity migrations (`users`, `refresh_tokens`, username and revoke-reason checks) unless `MIGRATIONS_RUN=false`. `synchronize` is off. `GET /api/health/` returns 200 only when PostgreSQL answers.
 
 ### Tests
 
@@ -42,7 +42,9 @@ End-to-end tests need the Postgres from `docker compose`.
 
 ### Auth endpoints
 
-Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return `username`, `access`, and `refresh`. Refresh is **`POST /api/auth/refresh/`** with `{ "refresh" }` and rotates the refresh token. Logout is **`POST /api/auth/logout/`** with `Authorization: Bearer <access>` and `{ "refresh" }`. Health is **`GET /api/health/`**.
+Product users are created with **`POST /api/auth/register/`** (username + password). Login is **`POST /api/auth/login/`**. Both return `username`, `access`, and `refresh`. Refresh is **`POST /api/auth/refresh/`** with `{ "refresh" }` and rotates the refresh token. Logout is **`POST /api/auth/logout/`** with `Authorization: Bearer <access>` and `{ "refresh" }`. The current user is **`GET /api/users/me/`** with `Authorization: Bearer <access>` and returns `{ "username" }`. Health is **`GET /api/health/`** and checks the database.
+
+A Bruno collection for these routes lives in [`bruno/`](../bruno/). Open that folder in Bruno, select the **local** environment (`http://localhost:8000`), and run **Register**. The request picks a unique username, then **Login** and **Register username taken** reuse it.
 
 The Next.js app still proxies these paths. Its server env var is still `DJANGO_API_URL`. That name was left so the client integration did not change. Point it at this API (`http://localhost:8000`).
 

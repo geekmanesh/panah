@@ -1,6 +1,6 @@
 # Messaging
 
-How live and historical messages will flow between **Next.js**, the **NestJS REST API**, and a **NestJS WebSocket gateway**. The gateway and chat REST routes are not implemented yet. This document is the contract for that module. Paths below stay the target.
+How live and historical messages will flow between **Next.js**, the **NestJS REST API**, and a **NestJS WebSocket gateway**. Chat domain and application use cases exist. The gateway and chat REST routes are not implemented yet. Paths below stay the target.
 
 ## Channels
 
@@ -76,10 +76,16 @@ sequenceDiagram
 
 ## Idempotency
 
-If `message.send` repeats the same `client_id` from the same user:
+Idempotency scope is unique `(sender, client_id)` across rooms. `client_id` is a UUID.
 
-- Server returns the **existing** message in `message.ack` without duplicate insert.
-- Other clients do not receive duplicate `message.new`.
+If `message.send` repeats the same `client_id` from the same user in the same room:
+
+- The send use case returns the **existing** message without a second insert.
+- Other clients do not receive duplicate `message.new` once the gateway exists.
+
+Reusing that `client_id` in a different room is rejected.
+
+A successful send means the application accepted the message. It does not mean a recipient’s connection received `message.new`. Read state is not tracked in the MVP.
 
 ## Authorization
 
@@ -87,7 +93,7 @@ If `message.send` repeats the same `client_id` from the same user:
 | --- | --- |
 | `auth` | Valid JWT, user active |
 | `message.send` | User in `RoomMember` for `room_id` |
-| REST history, send fallback, membership changes | Same membership via DRF permission |
+| REST history, send fallback, membership changes | Same membership check in the chat application layer |
 
 ## REST history (sync)
 

@@ -26,13 +26,16 @@ Private chat platform: NestJS API + Next.js UI, username/password JWT, minimal t
 | [0006](adr/0006-identity-and-retention.md) | Usernames, JWT lifetimes, MVP retention |
 | [0007](adr/0007-modular-monolith.md) | UI tree is `client/`. Server layout superseded by 0008 |
 | [0008](adr/0008-nestjs-ddd.md) | NestJS, DDD, layered architecture |
+| [0009](adr/0009-encryption-and-threat-model.md) | Encryption posture and MVP threat model |
+| [0010](adr/0010-session-reuse-and-auth-abuse.md) | Refresh reuse detection and auth abuse controls |
 
 ## Repository layout (short)
 
 ```
 panah/
-├── server/     # NestJS backend (identity)
+├── server/     # NestJS backend (identity; chat domain/application)
 ├── client/     # Next.js app (after the API)
+├── bruno/      # Bruno collection for identity HTTP
 ├── docs/       # This directory
 └── AGENTS.md
 ```

@@ -1,6 +1,6 @@
 # Data model
 
-Logical schema. The identity tables exist in PostgreSQL via the NestJS migration `InitIdentity1734450000000`. Room and message tables are the chat target and are **not created yet**.
+Logical schema. The identity tables exist in PostgreSQL via NestJS migrations `InitIdentity1734450000000`, `AddRefreshRevokeReason1734450000001`, and `HardenIdentitySchema1734450000002`. Chat domain objects match the room and message shapes below. Those tables are **not created yet**.
 
 ## Entity relationship
 
@@ -52,14 +52,23 @@ erDiagram
 | Field | Type | Notes |
 | --- | --- | --- |
 | `id` | integer identity | Not used in public URLs |
-| `username` | varchar(32), unique | `^[a-z0-9_]{3,32}$`, stored lowercase. Public identifier |
+| `username` | varchar(32), unique | `^[a-z0-9-]{3,32}$`, stored lowercase. Public identifier. PostgreSQL `CHECK` enforces the same pattern |
 | `password_hash` | text | Argon2id |
 | `is_active` | bool | Soft-disable account. Login fails while false |
 | `created_at` | timestamptz | Account creation |
 
 **Not collected**: email, phone, display name.
 
-Refresh tokens live in `refresh_tokens`: `jti` (uuid), `user_id`, `expires_at`, `revoked_at`. A refresh JWT is usable only while `revoked_at` is null and `expires_at` is in the future. Rotation revokes the presented `jti` before issuing a new one.
+Refresh tokens live in `refresh_tokens`: `jti` (uuid), `user_id` (FK to `users.id`), `expires_at`, `revoked_at`, `revoke_reason`. A refresh JWT is usable only while `revoked_at` is null and `expires_at` is in the future. Rotation marks the presented `jti` `rotated` and inserts the replacement row in one transaction. Reuse of a rotated token marks the user’s remaining refresh tokens `reuse` ([ADR 0010](adr/0010-session-reuse-and-auth-abuse.md)).
+
+**Refresh-token constraints and indexes**
+
+- `revoke_reason` is null or one of `rotated`, `logout`, `inactive`, `reuse`.
+- A non-null `revoke_reason` requires `revoked_at`.
+- Index `refresh_tokens_user_id_idx` on `user_id`.
+- Partial index `refresh_tokens_user_active_idx` on `user_id` where `revoked_at` is null, used when revoking a user’s live sessions.
+
+Identity lookups are primary-key or unique-username reads. Chat history indexes land with the chat tables.
 
 ## `Room`
 
@@ -67,7 +76,7 @@ Refresh tokens live in `refresh_tokens`: `jti` (uuid), `user_id`, `expires_at`, 
 | --- | --- | --- |
 | `id` | UUID | Exposed in URLs |
 | `kind` | `direct` \| `group` | DM exactly two members |
-| `title` | varchar, nullable | Required for `group`; for DM derive from the other username in the API |
+| `title` | varchar, nullable | Required for `group` (1-80 characters); for DM derive from the other username in the API |
 | `direct_key` | varchar, unique, nullable | Sorted `"<low_user_id>:<high_user_id>"` for `direct`; null for `group` |
 | `created_at` | datetime | |
 | `message_sequence` | bigint | Increment atomically when persisting a message |
