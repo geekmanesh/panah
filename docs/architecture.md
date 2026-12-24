@@ -144,6 +144,8 @@ flowchart LR
 
 Terminate TLS at the proxy. Next.js and the API are separate processes. Add Redis beside PostgreSQL when more than one API instance must share `message.new` fan-out.
 
+Local development can run the same three processes with the root `docker-compose.yml`: Postgres, the NestJS API, and the Next.js client. That Compose file is for local use. It is not the production TLS topology.
+
 ## Architecture decision records
 
 | ADR | Title |

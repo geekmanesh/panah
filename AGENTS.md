@@ -24,6 +24,7 @@ Canonical design: [`docs/architecture.md`](docs/architecture.md) and [`docs/proj
 | `server/src/health/` | Public health check; succeeds only when PostgreSQL answers |
 | `server/src/app.module.ts` | Composition root |
 | `client/` | Next.js client per `docs/client.md`. Auth proxies are unchanged |
+| `docker-compose.yml` | Local Postgres, API, client, and the `test` profile |
 | `docs/` | Product and engineering truth |
 
 Chat REST and the WebSocket gateway are mounted. Do not add chat inside the identity module. Every chat read and write still requires room membership.

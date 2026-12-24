@@ -7,6 +7,9 @@ Monorepo layout for Panah. **`server/` is a NestJS modular monolith** ([ADR 0008
 ```
 panah/
 ├── AGENTS.md
+├── Makefile
+├── docker-compose.yml        # local Postgres, API, client, and test profile
+├── scripts/smoke.sh          # register, DM, send, history
 ├── docs/
 │   ├── adr/                  # 0001–0010
 │   ├── architecture.md
@@ -37,12 +40,14 @@ panah/
 │   │       ├── infrastructure/   # TypeORM records, migration, send limiter, in-process fan-out
 │   │       └── presentation/     # rooms and messages controllers, chat gateway
 │   ├── test/                 # HTTP and WebSocket tests
-│   ├── docker-compose.yml    # Postgres
+│   ├── Dockerfile
+│   ├── docker-compose.yml    # Postgres only, for host-side API work
 │   ├── .env.example
 │   └── package.json
 │
 ├── bruno/                    # Bruno collection for identity HTTP
 └── client/                   # Next.js web app
+    ├── Dockerfile
     └── src/
 ```
 
@@ -92,7 +97,8 @@ The client layout is described in [client.md](client.md). Do not rename its auth
 | Concern | Location |
 | --- | --- |
 | CORS | `CORS_ORIGIN` (default `http://localhost:3000`) |
-| Secrets | `server/.env`, never committed. Template: `server/.env.example` |
+| Secrets | `server/.env` and root `.env`, never committed. Templates: `.env.example`, `server/.env.example` |
+| Local stack | Root `docker-compose.yml` |
 | Database pool | `POSTGRES_POOL_SIZE`, connection timeout, statement timeout |
 | Migrations | identity persistence migrations, run on startup unless `MIGRATIONS_RUN=false` |
 | Health | `GET /api/health/` runs `SELECT 1` |

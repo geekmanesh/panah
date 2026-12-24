@@ -4,6 +4,14 @@ Private chat for a small team: direct messages and groups, username and password
 
 The API is a NestJS modular monolith under `server/` ([ADR 0008](docs/adr/0008-nestjs-ddd.md)). The product UI is a Next.js app under `client/`. The API covers identity, chat REST, and the chat WebSocket. The Next.js chat UI is not built yet. The Next.js auth proxies are unchanged.
 
+## Run locally
+
+```bash
+docker compose up --build -d
+```
+
+Then open http://localhost:3000. The API is at http://localhost:8000. See [docs/getting-started.md](docs/getting-started.md) for tests, smoke checks, and host-side development.
+
 ## Documentation
 
 Start at [docs/README.md](docs/README.md).

@@ -33,9 +33,10 @@ Private chat platform: NestJS API + Next.js UI, username/password JWT, minimal t
 
 ```
 panah/
-├── server/     # NestJS backend (identity, chat REST, and WebSocket)
-├── client/     # Next.js app (after the API)
-├── bruno/      # Bruno collection for identity HTTP
-├── docs/       # This directory
+├── docker-compose.yml  # local Postgres, API, and client
+├── server/             # NestJS backend (identity, chat REST, and WebSocket)
+├── client/             # Next.js app (after the API)
+├── bruno/              # Bruno collection for identity HTTP
+├── docs/               # This directory
 └── AGENTS.md
 ```
